@@ -14,6 +14,7 @@
 //    POST /site-colors   → { colors: ["#..", ...] }   (brand colors from a URL)
 //    POST /role-card     → application/pdf     (Know Your Role Card)
 //    POST /ownership-chart → application/pdf   (Results Ownership Chart)
+//    POST /jobad         → application/pdf     (2027 Job Ad)
 //
 //  Why this exists: headless Chromium on Vercel's serverless runtime is
 //  library-fragile (the libnss3 saga). Here, Chrome is installed the normal
@@ -328,35 +329,45 @@ app.post("/definition-pdf", async (req, res) => {
     res.status(500).json({ error: "PDF generation failed", detail: String(err && err.message || err) });
   }
 });
-//  The branded Job Ad PDF. Same shape as the other endpoints: takes the
-//  assembled jobad (from the app's buildJobAd()), builds the HTML via the job
-//  ad engine, renders with the same warm Chrome, streams the PDF back.
-app.post("/jobad-pdf", async (req, res) => {
+function jobAdReady(body) {
+  const src = body && typeof body === "object" ? body : {};
+  if (src.jobad && src.ctx && src.brand) return true;
+  if (src.jobAd && src.ctx && src.brand) return true;
+  return !!(src.company || src.role || src.jobad || src.jobAd || src.sections
+    || src.duties || src.hook || src.ctx
+    || (src.brand && (src.brand.clientName || src.brand.company)));
+}
+
+async function renderJobAdPdf(req, res) {
   if (SHARED_SECRET && req.get("x-render-secret") !== SHARED_SECRET) {
     return res.status(401).json({ error: "unauthorized" });
   }
   try {
-    const { jobad, ctx, brand } = req.body || {};
-    if (!jobad || !ctx || !brand) {
+    const body = req.body || {};
+    if (!jobAdReady(body)) {
       return res.status(400).json({ error: "jobad, ctx, and brand are required" });
     }
-    const logoDark = brand.logoDark || "";
-    const safeBrand = {
-      clientName: brand.clientName || ctx.company || "Client",
-      navy: brand.navy || "#171758",
-      navyDark: brand.navyDark || "#0A0A34",
-      accent: brand.accent || "#EA6B47",
-      blue: brand.blue || "#4F79C2",
-      date: brand.date || new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }),
-    };
-    const html = buildJobAdHTML({ jobad, ctx, brand: safeBrand, logoDark });
+    const html = buildJobAdHTML(body);
     const browser = await getBrowser();
     const page = await browser.newPage();
+    await page.setViewport({ width: 816, height: 1056 });
     await page.setContent(html, { waitUntil: "networkidle0" });
-    const pdf = await page.pdf({ width: "8.5in", height: "11in", printBackground: true });
+    await page.evaluate(() => document.fonts.ready);
+    const pdf = await page.pdf({
+      width: "8.5in",
+      height: "11in",
+      printBackground: true,
+      preferCSSPageSize: true,
+      margin: { top: 0, right: 0, bottom: 0, left: 0 },
+    });
     await page.close();
     const pdfBuffer = Buffer.isBuffer(pdf) ? pdf : Buffer.from(pdf);
-    const fname = `${(ctx.role || "role").replace(/[^a-z0-9]+/gi, "_")}_JobAd.pdf`;
+    const role = (body.ctx && body.ctx.role)
+      || (body.role && (body.role.title || body.role.name || body.role))
+      || (body.jobad && body.jobad.role)
+      || (body.jobAd && body.jobAd.role)
+      || "role";
+    const fname = `${String(role).replace(/[^a-z0-9]+/gi, "_")}_JobAd.pdf`;
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `attachment; filename="${fname}"`);
     res.setHeader("Content-Length", pdfBuffer.length);
@@ -365,7 +376,15 @@ app.post("/jobad-pdf", async (req, res) => {
     console.error("jobad-pdf error:", err);
     res.status(500).json({ error: "PDF generation failed", detail: String(err && err.message || err) });
   }
-});
+}
+
+//  The branded Job Ad PDF. Accepts the older { jobad, ctx, brand } shape and
+//  the live 2027 seat payload. Older ads without screeningQuestion or eeoLine
+//  still render. Same warm Chrome, US Letter, streamed back as a download.
+app.post("/jobad-pdf", renderJobAdPdf);
+app.post("/jobad", renderJobAdPdf);
+app.post("/job-ad", renderJobAdPdf);
+app.post("/job-ad-pdf", renderJobAdPdf);
 
 // ── /playbook-proof ─────────────────────────────────────────────────────────
 //  TEMPORARY one-page proof. Renders page 6 of the Hiring Playbook ("No
