@@ -178,8 +178,10 @@ app.post("/culture-pdf", async (req, res) => {
 
     const browser = await getBrowser();
     const page = await browser.newPage();
+    await page.setViewport({ width: 816, height: 1056 });
     await page.setContent(html, { waitUntil: "networkidle0" });
-    const pdf = await page.pdf({ width: "8.5in", height: "11in", printBackground: true });
+    await page.evaluate(() => document.fonts.ready);
+    const pdf = await page.pdf({ width: "8.5in", height: "11in", printBackground: true, margin: { top: 0, right: 0, bottom: 0, left: 0 } });
     await page.close();
     const pdfBuffer = Buffer.isBuffer(pdf) ? pdf : Buffer.from(pdf);
     const slug = (brand.clientName || "company").replace(/[^a-z0-9]+/gi, "-").toLowerCase();
@@ -532,8 +534,10 @@ app.get("/culture-proof", async (req, res) => {
     });
     const browser = await getBrowser();
     const page = await browser.newPage();
+    await page.setViewport({ width: 816, height: 1056 });
     await page.setContent(html, { waitUntil: "networkidle0" });
-    const pdf = await page.pdf({ width: "8.5in", height: "11in", printBackground: true });
+    await page.evaluate(() => document.fonts.ready);
+    const pdf = await page.pdf({ width: "8.5in", height: "11in", printBackground: true, margin: { top: 0, right: 0, bottom: 0, left: 0 } });
     await page.close();
     const pdfBuffer = Buffer.isBuffer(pdf) ? pdf : Buffer.from(pdf);
     res.setHeader("Content-Type", "application/pdf");

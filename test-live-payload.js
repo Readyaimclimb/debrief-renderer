@@ -182,9 +182,14 @@ async function main() {
   const culturePin = renderCulture(livePayload({ vocabulary: "pinnacle" }));
   const playbookTrue = renderPlaybook(livePayload({ vocabulary: "trueseat" }));
   const playbookPin = renderPlaybook(livePayload({ vocabulary: "pinnacle" }));
-  ok("trueseat culture uses Our Foundation", includes(cultureTrue, "Our Foundation"));
-  ok("trueseat culture hides Our Pinnacle", !includes(cultureTrue, "Our Pinnacle"));
-  ok("pinnacle culture uses Our Pinnacle", includes(culturePin, "Our Pinnacle"));
+  ok("trueseat culture uses Our foundation", includes(cultureTrue, "Our foundation"));
+  ok("trueseat culture hides Our pinnacle", !includes(cultureTrue, "Our pinnacle") && !includes(cultureTrue, "Our Pinnacle"));
+  ok("pinnacle culture uses Our pinnacle", includes(culturePin, "Our pinnacle"));
+  ok("trueseat culture uses Team Assessment", includes(cultureTrue, "Team Assessment"));
+  ok("trueseat culture hides Talent Assessment", !includes(cultureTrue, "Talent Assessment"));
+  ok("pinnacle culture uses Talent Assessment", includes(culturePin, "Talent Assessment"));
+  ok("trueseat culture uses priorities", includes(cultureTrue, "priorities"));
+  ok("pinnacle culture uses Rocks", includes(culturePin, "Rocks"));
   ok("trueseat playbook hides Talent Assessment", !includes(playbookTrue, "Talent Assessment"));
   ok("pinnacle playbook uses Talent Assessment", includes(playbookPin, "Talent Assessment"));
   ok("trueseat playbook keeps Predictive Index label", includes(playbookTrue, "Predictive Index Behavioral Assessment"));
@@ -236,6 +241,56 @@ async function main() {
   ok("direct RAC playbook shows Powered by Ready Aim Climb", includes(racPlaybook, "Powered by Ready Aim Climb"));
   ok("white-label culture hides Powered by Ready Aim Climb", !includes(culture2027, "Powered by Ready Aim Climb"));
   ok("white-label playbook hides Powered by Ready Aim Climb", !includes(playbook2027, "Powered by Ready Aim Climb"));
+
+  console.log("2027 culture codified sections");
+  const VALUES_FIVE = [
+    VALUES_2027[0],
+    VALUES_LEGACY[0],
+    { name: "Help the crew", definition: "We lift each other.", excellence: ["Steps in without being asked"], mediocrity: ["Helps when asked"], antiValue: ["Lets a teammate fail"], behaviors: ["Shares the load"], actions: ["Ask who needs help"], decisionLens: "Did this help the crew?", questions: [{ question: "Tell me about a teammate you helped.", listenFor: "Got close and helped.", watchFor: "Left it to the boss." }, { question: "Tell me about a disagreement at work.", listenFor: "Went to the person.", watchFor: "Kept score." }], underPressure: "A teammate is behind and people are starting to talk.", excellenceDoes: "Go over and finish the work together.", coachingScript: "You were right about the miss. The way it was handled left them on their own. What will you say today?" },
+    { name: "Check the work", definition: "We inspect before it moves.", excellence: ["Finds the miss and the reason"], mediocrity: ["Checks the box"], antiValue: ["Skips the check"], behaviors: ["Follows the process"], actions: ["Record the number"], decisionLens: "Have we checked the details?" },
+    { name: "Get better", definition: "We improve every week.", excellence: ["Tests one change and measures it"], mediocrity: ["Has the idea, never says it"], antiValue: ["Shoots down every new idea"], behaviors: ["Looks for a better way"], actions: ["Bring one idea"], decisionLens: "Is this the best way to serve?" },
+  ];
+  const cultureFive = renderCulture(livePayload({ values: VALUES_FIVE }));
+  const sections = [
+    "Culture",
+    "Codified",
+    "Why we exist and what we protect.",
+    "You are the culture. Own it.",
+    "Every value gets four layers and three lines.",
+    "How we operate.",
+    "How we show up. Every time.",
+    "Hold every hard call up to the light.",
+    "Four formats. Ten minutes a week.",
+    "Mark the behavior. Then grade the pattern.",
+    "Quarterly Culture grade",
+    "What a finished grade looks like.",
+    "Two grades. One clear picture.",
+    "Six people. One picture. Clear next steps.",
+    "Coach the behavior. Point to the value.",
+    "Words for the hard ones.",
+    "Hire the character. Train the skill.",
+    "Values are gates, not tiebreakers.",
+    "A playbook in a binder is dead.",
+    "Seven things we expect from every leader.",
+    "The standard",
+  ];
+  for (const section of sections) {
+    ok("culture five prints " + section, includes(cultureFive, section));
+  }
+  ok("culture five uses body class n5", includes(cultureFive, 'class="n5"'));
+  ok("culture five has 26 pages", (cultureFive.match(/<section class="page/g) || []).length === 26);
+  ok("culture five embeds Arimo", includes(cultureFive, "font-family:Arimo") && includes(cultureFive, "woff2"));
+  ok("culture five uses page box class", includes(cultureFive, 'class="page raw "') && includes(cultureFive, 'class="page poster "'));
+  ok("culture 2027 prints under pressure prompt", includes(culture2027, "Under pressure"));
+  ok("culture legacy prints aPlayer as excellence", includes(cultureLegacy, "Renegotiates early and out loud"));
+  ok("culture five labels fictional grade example", includes(cultureFive, "Fictional sample example"));
+  ok("culture five people page is a discussion prompt", includes(cultureFive, "Discussion prompt") && includes(cultureFive, "Person / role"));
+  ok("culture five has no computed verdict language", !includes(cultureFive, "Trueseat computes") && !includes(cultureFive, "Panel Verdict"));
+  ok("culture five has no Peak Ride leak", !includes(cultureFive, "Peak Ride") && !includes(cultureFive, "Mason Carter") && !includes(cultureFive, "Safety First"));
+  ok("culture five has no HVAC leak", !includes(cultureFive, "HVAC") && !includes(cultureFive, "Heating") && !includes(cultureFive, "Summit Mechanical"));
+  ok("culture five has no em dash", !includes(cultureFive, "\u2014") && !includes(cultureFive, "\u2013"));
+  ok("culture five derives deeper token", /--deeper:#[0-9a-f]{6}/i.test(cultureFive));
+  ok("culture five derives accT token", /--accT:#[0-9a-f]{6}/i.test(cultureFive));
 
   console.log("legacy verdict copy removed");
   const debrief = buildDebriefHTML({

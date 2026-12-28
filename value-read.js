@@ -39,10 +39,11 @@ function questionList(v) {
   for (const item of fromQuestions) {
     if (typeof item === "string" && item.trim()) {
       mapped.push({ question: item.trim(), listenFor: "" });
-    } else if (item && typeof item === "object" && (item.question || item.listenFor)) {
+    } else if (item && typeof item === "object" && (item.question || item.listenFor || item.watchFor)) {
       mapped.push({
         question: text(item.question),
         listenFor: text(item.listenFor),
+        watchFor: text(item.watchFor),
       });
     }
   }
@@ -70,6 +71,9 @@ function readValue(value) {
     questions,
     behaviors: lines(v.behaviors),
     actions: lines(v.actions),
+    underPressure: text(v.underPressure) || text(v.pressure),
+    excellenceDoes: text(v.excellenceDoes) || text(v.underPressureExcellence),
+    coachingScript: text(v.coachingScript),
     excellence,
     mediocrity,
     antiValue,
@@ -96,6 +100,9 @@ function adaptValue(value) {
   out.question = read.question;
   out.behaviors = read.behaviors.length ? read.behaviors : (Array.isArray(src.behaviors) ? src.behaviors : []);
   out.actions = read.actions;
+  out.underPressure = read.underPressure || text(src.underPressure);
+  out.excellenceDoes = read.excellenceDoes || text(src.excellenceDoes);
+  out.coachingScript = read.coachingScript || text(src.coachingScript);
   out.excellence = read.excellence;
   out.mediocrity = read.mediocrity;
   out.antiValue = read.antiValue;
@@ -128,6 +135,7 @@ function adaptValue(value) {
     const pairs = read.questions.map((q) => ({
       question: q.question,
       listenFor: q.listenFor || listenFor,
+      watchFor: q.watchFor || "",
     })).filter((q) => q.question || q.listenFor);
     if (pairs.length) out.hiringQuestions = pairs;
   }

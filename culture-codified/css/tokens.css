@@ -1,0 +1,12 @@
+/* Per-client brand colors. Swap these values to rebrand everything. */
+:root{
+  --deep:#050f38;
+  --deeper:#030920;
+  --acc:#ffab07;
+  --accT:#0353bb;
+  --accD:#ffab07;
+  --onAcc:#010410;
+  --tint:#fff7e6;
+  --lbg:#ffffff;
+  --deepT:#b9bcc7;
+}
