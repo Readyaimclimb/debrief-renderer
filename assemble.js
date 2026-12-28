@@ -9,29 +9,24 @@ function buildDebriefHTML({ report, ctx, brand, logoDark }) {
   let pageNo = 1;
   const out = [];
 
-  // 1 · cover (page 01 — but cover shows no footer number; interior numbering
-  //     in the standard starts the footer at 02 on the verdict page, matching
-  //     the cover being "01"). We count the cover as page 1.
+  // 1 · cover (page 01; cover shows no footer number). Interior numbering
+  //     starts at 02 on the competencies page.
   out.push(P.coverPage(report, ctx, brand, logoDark));
   pageNo++; // -> 2
 
-  // 2 · verdict
-  out.push(P.verdictPage(report, ctx, brand, pageNo));
-  pageNo++;
-
-  // 3 · competencies (paginates)
+  // 2 · competencies (paginates)
   const comp = P.competencyPages(report, ctx, brand, pageNo);
   out.push(comp.html); pageNo += comp.pageCount;
 
-  // 4 · values (paginates)
+  // 3 · values (paginates)
   const vals = P.valuesPages(report, ctx, brand, pageNo);
   out.push(vals.html); pageNo += vals.pageCount;
 
-  // 5 · splits + halo
+  // 4 · splits + halo
   out.push(P.splitsPage(report, ctx, brand, pageNo));
   pageNo++;
 
-  // 6 · closing (dark, no footer number)
+  // 5 · closing (dark, no footer number)
   out.push(P.closingPage(report, ctx, brand, logoDark, pageNo));
 
   return `<!DOCTYPE html><html><head><meta charset="utf-8">

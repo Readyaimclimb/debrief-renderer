@@ -13,6 +13,7 @@
 // ════════════════════════════════════════════════════════════════════════
 const esc = (s) => String(s == null ? "" : s)
   .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const escAttr = (s) => esc(s).replace(/"/g, "&quot;");
 
 // ── pageInk: the near-black used for DARK PAGE BACKGROUNDS + navy callout fills ──
 //  AUDIT FIX #1/#2 (systemic). The reference paints dark pages a near-black navy
@@ -173,7 +174,7 @@ function sectionOpenerPage({
   // LEFT mark — real small client logo (dark-page art) if available, else the
   // original drawn mountain-in-circle.
   const mark = so_logos.clientDark
-    ? `<img src="${so_logos.clientDark}" alt="${esc(brand.clientName || "")}" style="height:30px; width:auto; margin-right:14px; vertical-align:middle; display:inline-block;">`
+    ? `<img src="${escAttr(so_logos.clientDark)}" alt="${esc(brand.clientName || "")}" style="height:30px; width:auto; margin-right:14px; vertical-align:middle; display:inline-block;">`
     : `<span style="display:inline-flex; align-items:center; justify-content:center; width:26px; height:26px; border-radius:50%; background:${blue}; margin-right:14px; vertical-align:middle;">
       <svg width="14" height="12" viewBox="0 0 14 12" fill="none"><path d="M1 11 L5 3 L7 6 L9 1 L13 11 Z" fill="#FFFFFF"/></svg>
     </span>`;
@@ -187,7 +188,7 @@ function sectionOpenerPage({
     ? `<div style="display:flex; flex-direction:column; align-items:flex-end; gap:8px;">
          <div style="display:flex; align-items:center; gap:8px;">
            <span style="font-size:8px; font-weight:700; letter-spacing:0.16em; text-transform:uppercase; color:rgba(255,255,255,0.4);">Powered by</span>
-           <img src="${so_logos.trueseat}" alt="Trueseat" style="height:16px; display:inline-block;">
+           <img src="${escAttr(so_logos.trueseat)}" alt="Trueseat" style="height:16px; display:inline-block;">
          </div>
          ${counter}
        </div>`
@@ -637,7 +638,7 @@ function closingCtaPage({ brand, docTitle, eyebrow, headline, body, ctaLabel, ct
   const tsBlock = bcLogos.trueseat
     ? `<div>
          <div style="font-size:9px; font-weight:700; letter-spacing:0.14em; text-transform:uppercase; color:rgba(255,255,255,0.4); margin-bottom:9px;">Powered by</div>
-         <img src="${bcLogos.trueseat}" alt="Trueseat" style="height:24px; display:block;">
+         <img src="${escAttr(bcLogos.trueseat)}" alt="Trueseat" style="height:24px; display:block;">
        </div>`
     : `<div>
          <div style="font-size:9px; font-weight:700; letter-spacing:0.14em; text-transform:uppercase; color:rgba(255,255,255,0.4); margin-bottom:6px;">Powered by</div>
@@ -647,6 +648,7 @@ function closingCtaPage({ brand, docTitle, eyebrow, headline, body, ctaLabel, ct
     <div style="position:absolute; left:64px; right:64px; bottom:44px; display:flex; justify-content:space-between; align-items:flex-end;">
       <div style="display:flex; align-items:center; gap:40px;">
         ${tsBlock}
+        ${brand.poweredBy ? `<div style="font-size:10px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; color:rgba(255,255,255,0.55);">${esc(brand.poweredBy)}</div>` : ""}
       </div>
       <div style="text-align:right; font-size:10px; letter-spacing:0.06em; color:rgba(255,255,255,0.4); line-height:1.6;">
         &copy; 2026 ${esc(brand.clientName || "")}<br>${esc(docTitle || "")} &middot; Confidential
@@ -710,7 +712,7 @@ function coverPage({ brand, eyebrow, title, subtitle, tagline, url }) {
   const poweredBy = logos.trueseat
     ? `<div style="position:absolute; top:60px; right:64px; text-align:right;">
          <div style="font-size:10px; font-weight:700; letter-spacing:0.16em; text-transform:uppercase; color:rgba(255,255,255,0.42); margin-bottom:10px;">Powered by</div>
-         <img src="${logos.trueseat}" alt="Trueseat" style="height:30px; display:inline-block;">
+         <img src="${escAttr(logos.trueseat)}" alt="Trueseat" style="height:30px; display:inline-block;">
        </div>`
     : `<div style="position:absolute; top:60px; right:64px; text-align:right;">
          <div style="font-size:10px; font-weight:700; letter-spacing:0.16em; text-transform:uppercase; color:rgba(255,255,255,0.42); margin-bottom:6px;">Powered by</div>
@@ -721,7 +723,7 @@ function coverPage({ brand, eyebrow, title, subtitle, tagline, url }) {
   // else the drawn mark + typeset wordmark (original behaviour, untouched).
   const wordmark = logos.clientDark
     ? `<div style="position:absolute; top:60px; left:64px;">
-         <img src="${logos.clientDark}" alt="${esc(brand.clientName || "")}" style="width:210px; max-height:230px; object-fit:contain; display:block;">
+         <img src="${escAttr(logos.clientDark)}" alt="${esc(brand.clientName || "")}" style="width:210px; max-height:230px; object-fit:contain; display:block;">
        </div>`
     : `<div style="position:absolute; top:60px; left:64px;">
       ${drawnMark}
@@ -738,6 +740,7 @@ function coverPage({ brand, eyebrow, title, subtitle, tagline, url }) {
       <h1 style="margin:0; font-weight:700; font-size:56px; line-height:1.06; letter-spacing:-0.02em; color:#FFFFFF; max-width:640px;">${esc(title)}</h1>
       <div style="width:64px; height:4px; background:${blue}; margin:26px 0 0;"></div>
       ${subtitle ? `<p style="margin:24px 0 0; font-size:16px; line-height:1.6; color:rgba(255,255,255,0.6); max-width:520px;">${esc(subtitle)}</p>` : ""}
+      ${brand.poweredBy ? `<div style="margin-top:18px; font-size:11px; font-weight:700; letter-spacing:0.12em; text-transform:uppercase; color:rgba(255,255,255,0.5);">${esc(brand.poweredBy)}</div>` : ""}
     </div>`;
 
   const bottomBand = `

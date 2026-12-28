@@ -374,21 +374,16 @@ export function getClient(code) {
     culture: base.culture || null,
     values,
     roles,
+    vocabulary: base.vocabulary === "pinnacle" ? "pinnacle" : "trueseat",
   };
 }
 
 // ════════════════════════════════════════════════════════════════════════
-//  COCKPIT: async resolver — Redis first, in-code CLIENTS as fallback
+//  PDF resolver — live forwarded payload first, in-code demo clients second
 // ════════════════════════════════════════════════════════════════════════
-//  getClient (above) is the SYNCHRONOUS in-code fallback and is left exactly
-//  as it was. resolveClient is the new ASYNC path used by the API handlers:
-//  it reads a client record from Redis, and if there isn't one (or Redis is
-//  unreachable), it falls back to getClient. This is how the live Contractor
-//  Dynamics flow keeps working even before/without migration.
-//
-//  Same shape-normalization as getClient: client-level values are merged into
-//  any role that doesn't define its own. A client that is explicitly disabled
-//  in Redis (enabled === false) resolves to null, exactly like a missing code.
+//  getClient is the SYNCHRONOUS in-code demo lookup. resolveClient accepts
+//  either a live forwarded client payload from the app or a { code } body
+//  for a built-in demo client. This service does not import the app store.
 
 function normalize(rec) {
   if (!rec) return null;
@@ -430,23 +425,59 @@ function normalize(rec) {
     culture: rec.culture || null,
     values,
     roles,
+    vocabulary: rec.vocabulary === "pinnacle" ? "pinnacle" : "trueseat",
   };
 }
 
-export async function resolveClient(code) {
-  const c = (code || "").trim();
-  if (!c) return null;
-  try {
-    const { getClientRecord } = await import("./api/_lib/store.js");
-    const rec = await getClientRecord(c);
-    if (rec) {
-      if (rec.enabled === false) return null; // explicitly disabled
-      if (rec.status === "archived" || rec.status === "deleted") return null; // hidden / removed from cockpit — no portal login
-      return normalize(rec);
-    }
-  } catch (e) {
-    // Redis unreachable or store unavailable — fall through to in-code.
+function brandingFromPayload(body) {
+  const nested = (body.branding && typeof body.branding === "object")
+    ? body.branding
+    : ((body.brand && typeof body.brand === "object") ? body.brand : {});
+  const branding = { ...nested };
+  if (typeof body.brandColor === "string" && body.brandColor) branding.brandColor = body.brandColor;
+  if (typeof body.logo === "string" && body.logo) branding.logo = body.logo;
+  if (typeof body.logoDark === "string" && body.logoDark) branding.logoDark = body.logoDark;
+  if (typeof body.tagline === "string") branding.tagline = body.tagline;
+  if (typeof nested.tagline === "string") branding.tagline = nested.tagline;
+  if (nested.poweredBy === "Powered by Ready Aim Climb" || body.poweredBy === "Powered by Ready Aim Climb") {
+    branding.poweredBy = "Powered by Ready Aim Climb";
   }
+  return Object.keys(branding).length ? branding : null;
+}
+
+// Live forwarded payload from debrief-suite-4. The app already resolved the
+// tenant; this service renders what it was given. A body with only { code }
+// is not a live payload and falls through to the built-in demo clients.
+export function clientFromPayload(body) {
+  if (!body || typeof body !== "object") return null;
+  const hasLive = Array.isArray(body.values)
+    || (body.culture && typeof body.culture === "object")
+    || (typeof body.company === "string" && body.company.trim())
+    || (body.branding && typeof body.branding === "object")
+    || (body.brand && typeof body.brand === "object");
+  if (!hasLive) return null;
+  const rec = {
+    company: body.company || (body.branding && body.branding.clientName) || (body.brand && body.brand.clientName) || "",
+    branding: brandingFromPayload(body),
+    culture: body.culture && typeof body.culture === "object" ? body.culture : null,
+    values: Array.isArray(body.values) ? body.values : [],
+    roles: Array.isArray(body.roles) ? body.roles : [],
+    vocabulary: body.vocabulary,
+    why: body.why || "",
+  };
+  return normalize(rec);
+}
+
+export async function resolveClient(codeOrBody) {
+  if (codeOrBody && typeof codeOrBody === "object") {
+    const live = clientFromPayload(codeOrBody);
+    if (live) return live;
+    const code = String(codeOrBody.code || "").trim();
+    if (!code) return null;
+    return getClient(code);
+  }
+  const c = String(codeOrBody || "").trim();
+  if (!c) return null;
   return getClient(c);
 }
 

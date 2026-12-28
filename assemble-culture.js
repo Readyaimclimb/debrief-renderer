@@ -40,6 +40,9 @@
 const T = require("./deliverable-tokens.js");
 const E = require("./debrief-engine.js"); // DS_TOKENS only (light palette)
 const P = require("./playbook-pages.js");
+const { adaptValues } = require("./value-read.js");
+const { resolveDeckBrand } = require("./brand-read.js");
+const { lex } = require("./lexicon.js");
 
 const DOC = "Culture Codified";
 
@@ -49,70 +52,13 @@ function numberWord(n) {
   return (n >= 0 && n <= 12) ? W[n] : String(n);
 }
 
-// ── defensive value adapter ─────────────────────────────────────────────
-//  clients.js stores values in the interview-scoring shape: { name, definition,
-//  behaviors[], question, anchor1, anchor4 }. This deck's richer fields —
-//  phrase, standards{aPlayer,meets,unacceptable}, hiringQuestions[] — land
-//  later via the onboarding expander (schema step 2 of the Culture feature
-//  arc). Until a value carries them, this adapter DERIVES them from the stored
-//  shape so the deck renders complete from live tenant data today, and
-//  upgrades automatically the moment richer fields exist. Rules:
-//    • explicit fields ALWAYS win — derivation only fills gaps
-//    • pure function, no mutation of the caller's object
-//    • a value with neither shape degrades exactly as before (primitives
-//      already render "" / skip empty rows — nothing new breaks)
-function adaptValue(v) {
-  if (!v) return v;
-  const out = { ...v };
-
-  // phrase — the punchy defining line. Derived as the FIRST SENTENCE of the
-  // stored definition; the remainder becomes the description so the ladder-
-  // page intro ("phrase" + definition) never repeats the first sentence.
-  // This reproduces the reference deck's split exactly ("The team's win
-  // outranks personal credit." + the rest as body).
-  if (!out.phrase && out.definition) {
-    const full = String(out.definition).trim();
-    const m = /^(.+?[.!?])\s+(\S[\s\S]*)$/.exec(full);
-    if (m) { out.phrase = m[1]; out.definition = m[2]; }
-    else { out.phrase = full; out.definition = ""; }
-  }
-
-  // standards ladder — anchor4 (the top scoring anchor) IS the A-Player
-  // behavior, behaviors[] are the meets-standard observables, anchor1 (the
-  // bottom anchor) IS the floor. Sparser than expander-authored ladders
-  // (one rung line vs four) but truthful to captured data.
-  if (!out.standards) {
-    const aPlayer = out.anchor4 ? [out.anchor4] : [];
-    const meets = Array.isArray(out.behaviors) ? out.behaviors.filter(Boolean) : [];
-    const unacceptable = out.anchor1 ? [out.anchor1] : [];
-    if (aPlayer.length || meets.length || unacceptable.length) {
-      out.standards = { aPlayer, meets, unacceptable };
-    }
-  }
-
-  // hiring questions — the stored interview question; listen-for prefers
-  // anchor4 (what a great answer sounds like — this is literally how the
-  // reference deck's Listen For lines read), falling back to behaviors[].
-  if (!Array.isArray(out.hiringQuestions) || !out.hiringQuestions.length) {
-    const listenFor = out.anchor4
-      || (Array.isArray(out.behaviors) ? out.behaviors.filter(Boolean).join("; ") : "");
-    if (out.question) out.hiringQuestions = [{ question: out.question, listenFor }];
-  }
-
-  return out;
-}
-
 function buildCultureHTML({ ctx, brand, values, culture }) {
   // culture — client-level identity fields { acronym, purpose, mission } from
   // clients.js (the `culture` allowlist field). Optional: every read below has
   // a white-label-safe generic fallback, so a tenant that hasn't set them still
   // renders a complete page — in Trueseat voice, never another tenant's prose.
   const cult = (culture && typeof culture === "object") ? culture : {};
-  const b = {
-    clientName: (brand && brand.clientName) || (ctx && ctx.company) || "Summit Mechanical",
-    navy: (brand && brand.navy) || "#16242E",
-    blue: (brand && brand.blue) || "#1F6FB2",
-  };
+  const b = resolveDeckBrand(brand, ctx);
   // shortName — conversational client name for body prose ("Summit is built on
   // three core values"), matching the reference. Same derivation as the playbook
   // assembler: trim a trailing generic business word only on a two-token name,
@@ -133,9 +79,9 @@ function buildCultureHTML({ ctx, brand, values, culture }) {
     return full;
   })();
 
-  const tagline = (brand && brand.tagline) || "Heating · Cooling · Controls";
-  const url = (brand && brand.url) || "www.gettrueseat.com";
-  const vals = (Array.isArray(values) ? values.filter(Boolean) : []).map(adaptValue);
+  const tagline = b.tagline || "";
+  const url = b.url || "www.gettrueseat.com";
+  const vals = adaptValues(values);
   const vCount = vals.length;
   const renderedValuePages = vCount || 1;         // empty state = 1 placeholder
   // TWO value-driven blocks, so the delta from the 24-page baseline is doubled.
@@ -188,7 +134,7 @@ function buildCultureHTML({ ctx, brand, values, culture }) {
   //  tenant `culture` field, white-label-safe generic fallbacks. Purpose block
   //  only renders when set.
   push(P.lightContentPage({
-    brand: b, docTitle: DOC, eyebrow: "Our Foundation", title: "People Are the Product.",
+    brand: b, docTitle: DOC, eyebrow: lex(b, "foundation"), title: "People Are the Product.",
     intro: "The purpose and mission every core value serves.",
     inner:
       (cult.purpose
@@ -208,7 +154,7 @@ function buildCultureHTML({ ctx, brand, values, culture }) {
   // ── phys 04: 01 · WHAT THIS PLAYBOOK IS — Culture Is How We Operate (footer 03) ──
   push(P.lightContentPage({
     brand: b, docTitle: DOC, eyebrow: "01 · What This Playbook Is", title: "Culture Is How We Operate.",
-    intro: b.clientName + " is built on core values that shape our actions and guide our direction. As we grow, we protect our culture by keeping our values consistent — on every job, in every customer interaction, in every conversation between teammates.",
+    intro: b.clientName + " is built on core values that shape our actions and guide our direction. As we grow, we protect our culture by keeping our values consistent, on every job, in every customer interaction, in every conversation between teammates.",
     inner:
       `<div style="font-size:11px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--text-faint); margin:0 0 14px;">Purpose</div>`
       + P.leadInBullets({ brand: b, items: [
