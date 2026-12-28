@@ -125,9 +125,10 @@ ul { list-style: none; }
 .chart .masthead__logo { height: 74px; }
 .chart .masthead__wordmark { height: 74px; }
 .chart .masthead__title { font-size: 34px; }
-.chain { display: grid; grid-template-columns: 1fr 26px 1.35fr; gap: 10px; align-items: stretch; }
-.chain > .icon { width: 26px; height: 26px; align-self: center; color: var(--brand-text); }
-.leader { display: grid; grid-template-columns: auto 1fr; column-gap: 20px; align-items: center; padding: 9px 16px; background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--brand-deep); box-shadow: var(--shadow); }
+.chain { display: flex; flex-direction: column; align-items: center; gap: 0; }
+.chain--stack .leader { width: min(760px, 100%); }
+.chain__link { display: block; width: 2px; height: 12px; background: var(--brand-deep); }
+.leader { display: grid; grid-template-columns: auto 1fr; column-gap: 20px; align-items: center; padding: 7px 14px; background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--brand-deep); box-shadow: var(--shadow); }
 .leader h2 { font-size: 23px; line-height: 1.4; letter-spacing: -.02em; white-space: nowrap; }
 .leader h2 .tag { margin-left: 6px; vertical-align: 4px; padding: 3px 9px; font-size: 12px; font-weight: 700; letter-spacing: 0; color: #fff; background: var(--brand-deep); }
 .leader p { font-size: 12.6px; line-height: 1.35; }
@@ -174,8 +175,9 @@ ul { list-style: none; }
 .sheet--tabloid .masthead__title { font-size: 40px; }
 .sheet--tabloid .masthead__purpose { font-size: 14.5px; }
 .sheet--tabloid .masthead__purpose .label { font-size: 12px; }
-.sheet--tabloid .chain { grid-template-columns: 1fr 28px 1fr; }
-.sheet--tabloid .leader { column-gap: 22px; padding: 7px 16px; }
+.sheet--tabloid .chain--stack .leader { width: min(980px, 100%); }
+.sheet--tabloid .chain__link { height: 10px; }
+.sheet--tabloid .leader { column-gap: 22px; padding: 6px 14px; }
 .sheet--tabloid .leader h2 { font-size: 28px; }
 .sheet--tabloid .leader .bullets li { font-size: 12.8px; line-height: 1.25; }
 .functions { flex: 1; display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
@@ -220,8 +222,7 @@ ul { list-style: none; }
   .functions { grid-template-columns: repeat(3, 1fr); }
   .teams, .notes { grid-template-columns: 1fr; }
   .seat header { min-height: 84px; }
-  .sheet--tabloid .chain { grid-template-columns: 1fr; }
-  .sheet--tabloid .chain > .icon { transform: rotate(90deg); justify-self: center; }
+  .sheet--tabloid .chain--stack .leader { width: 100%; }
   .team:last-child .team__seats { flex-wrap: wrap; }
   .team:last-child .seat { flex: 1 1 25%; border-left: 0; outline: 1px solid var(--line); }
 }
@@ -235,7 +236,8 @@ ul { list-style: none; }
   .facts { grid-template-columns: 1fr 1fr; }
   .facts > div:nth-child(3) { border-left: 0; }
   .facts > div:nth-child(n+3) { border-top: 1px solid var(--line); }
-  .goal, .goal--text, .obsessions, .work, .decisions, .chain, .buckets, .across { grid-template-columns: 1fr; }
+  .goal, .goal--text, .obsessions, .work, .decisions, .buckets, .across { grid-template-columns: 1fr; }
+  .chain--stack .leader { width: 100%; }
   .goal { gap: 18px; }
   .goal__why { padding: 16px 0 0; border-left: 0; border-top: 1px solid rgba(255,255,255,.25); }
   .metrics { flex-wrap: wrap; }
@@ -243,7 +245,6 @@ ul { list-style: none; }
   .bullets--two { columns: 1; }
   .questions li { grid-template-columns: 22px 1fr; padding-block: 10px; }
   .questions i { grid-column: 2; margin: 16px 0 0; }
-  .chain > .icon { transform: rotate(90deg); justify-self: center; }
   .leader { grid-template-columns: 1fr; row-gap: 6px; }
   .result { padding-block: 9px; }
   .settle dl > div { padding-block: 8px; }
@@ -270,9 +271,11 @@ ul { list-style: none; }
 .chart--dense .masthead__logo, .chart--dense .masthead__wordmark { height: 56px; }
 .chart--dense .masthead__title { font-size: 28px; }
 .chart--dense .masthead__purpose { font-size: 11px; }
-.chart--dense .leader { padding: 6px 12px; }
-.chart--dense .leader h2 { font-size: 18px; }
-.chart--dense .leader p { font-size: 11.4px; }
+.chart--dense .leader { padding: 4px 12px; }
+.chart--dense .leader h2 { font-size: 17px; }
+.chart--dense .leader p { font-size: 11.2px; }
+.chart--dense .chain__link { height: 8px; }
+.chart--dense .chain--stack .leader { width: min(700px, 100%); }
 .chart--dense .band { padding: 6px 10px; }
 .chart--dense .band h2 { font-size: 17px; }
 .chart--dense .band small { font-size: 10px; }

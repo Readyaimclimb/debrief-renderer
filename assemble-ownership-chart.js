@@ -70,31 +70,45 @@ function purposeBlock(chart) {
   return '<p class="masthead__purpose">' + bits.join("<br>") + "</p>";
 }
 
-function leaderBlock(lead, six) {
+function leaderBlock(lead, six, rank) {
   const open = lead.status === "open";
   const name = open ? "Open" : lead.owner;
   const body = six
     ? bullets(lead.responsibilities.length ? lead.responsibilities : [lead.summary || "Own this leadership seat"], true)
     : "<p>" + esc(lead.summary || lead.responsibilities[0] || "") + "</p>";
-  return '<section class="leader"' + ownerAttrs(lead.status, false) + "><div><span class=\"label\">"
+  return '<section class="leader leader--' + rank + '"' + ownerAttrs(lead.status, false) + "><div><span class=\"label\">"
     + esc(lead.role) + "</span><h2>" + esc(name)
     + (lead.note ? ' <span class="tag">' + esc(lead.note) + "</span>" : "")
     + "</h2></div>" + body + "</section>";
 }
 
+function isTopLead(role) {
+  return /\b(ceo|owner|founder|president)\b/i.test(String(role || ""));
+}
+
+function isSecondLead(role) {
+  return /\b(2ic|2-i-c|second[- ]in[- ]command|general manager|\bgm\b|integrator|coo)\b/i.test(String(role || ""));
+}
+
+function rankedLeaders(leadership) {
+  const list = Array.isArray(leadership) ? leadership.slice() : [];
+  const top = list.find((lead) => isTopLead(lead.role)) || list[0] || null;
+  const second = list.find((lead) => lead !== top && isSecondLead(lead.role))
+    || list.find((lead) => lead !== top)
+    || null;
+  return { top, second: second && second !== top ? second : null };
+}
+
 function chain(chart, six) {
-  const leads = chart.leadership.slice(0, 2);
-  while (leads.length < 2) {
-    leads.push({
-      role: "Second-in-Command",
-      owner: "Open",
-      status: "open",
-      note: "Needs an owner",
-      summary: "Company execution and coordination",
-      responsibilities: ["Lead the weekly rhythm"],
-    });
+  const ranked = rankedLeaders(chart.leadership);
+  if (!ranked.top) return "";
+  let html = '<div class="chain chain--stack">' + leaderBlock(ranked.top, six, "top");
+  html += '<i class="chain__link" aria-hidden="true"></i>';
+  if (ranked.second) {
+    html += leaderBlock(ranked.second, six, "second");
+    html += '<i class="chain__link" aria-hidden="true"></i>';
   }
-  return '<div class="chain">' + leaderBlock(leads[0], six) + svg("arrow-right") + leaderBlock(leads[1], six) + "</div>";
+  return html + "</div>";
 }
 
 function resultRow(item) {
@@ -242,4 +256,4 @@ function buildOwnershipChartHTML(payload) {
     + "</title><style>" + css + "</style></head><body>" + body + "</body></html>";
 }
 
-module.exports = { buildOwnershipChartHTML, readOwnershipChart };
+module.exports = { buildOwnershipChartHTML, readOwnershipChart, rankedLeaders };

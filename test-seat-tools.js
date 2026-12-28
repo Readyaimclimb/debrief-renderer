@@ -2,7 +2,7 @@
 // Fixtures are fictional Summit Ridge Equipment. No real client names or numbers.
 
 const { buildRoleCardHTML } = require("./assemble-role-card.js");
-const { buildOwnershipChartHTML, readOwnershipChart } = require("./assemble-ownership-chart.js");
+const { buildOwnershipChartHTML, readOwnershipChart, rankedLeaders } = require("./assemble-ownership-chart.js");
 const { safeLogo, hexColor, esc } = require("./lib/seat-tools-safe.js");
 
 let passed = 0;
@@ -305,6 +305,54 @@ ok("confirm status is present", includes(bigThree, 'data-status="confirm"'));
 ok("six-function prints responsibilities", includes(sixSix, "Own the weekly result") || includes(bigSix, "Own the weekly result"));
 ok("chart uses live brand token", includes(sixThree, "#d97706") || includes(sixThree, "#1b3a4b"));
 ok("chart embeds Arimo", includes(sixThree, "font-family:Arimo") && includes(sixThree, "woff2"));
+
+function chainSlice(html) {
+  const start = String(html).indexOf('class="chain chain--stack"');
+  const end = String(html).indexOf('class="buckets"') >= 0
+    ? String(html).indexOf('class="buckets"')
+    : String(html).indexOf('class="functions"');
+  return start >= 0 && end > start ? String(html).slice(start, end) : "";
+}
+
+function assertVerticalChain(html, label) {
+  const chain = chainSlice(html);
+  const ceoAt = chain.indexOf("leader--top");
+  const gmAt = chain.indexOf("leader--second");
+  ok(label + " stacks leadership vertically", includes(chain, "chain--stack") && includes(chain, "chain__link"));
+  ok(label + " puts CEO on top", ceoAt >= 0 && chain.indexOf(">CEO<") > ceoAt);
+  ok(label + " puts GM under CEO", gmAt > ceoAt && chain.indexOf("General Manager") > gmAt);
+  ok(label + " is never side-by-side", !includes(html, "grid-template-columns: 1fr 26px") && chain.indexOf("arrow-right") === -1);
+}
+
+assertVerticalChain(sixThree, "6-seat three-bucket");
+assertVerticalChain(sixSix, "6-seat six-function");
+assertVerticalChain(bigThree, "18-seat three-bucket");
+assertVerticalChain(bigSix, "18-seat six-function");
+
+const reversed = buildOwnershipChartHTML(chartSix({
+  leadership: [
+    { role: "General Manager", owner: "Open", status: "open", note: "Priority hire", summary: "Company execution" },
+    { role: "Founder", owner: "Morgan Ellis", status: "filled", summary: "Vision and owner decisions" },
+  ],
+}));
+const reversedChain = chainSlice(reversed);
+ok("founder still stacks above GM when listed second", reversedChain.indexOf("Founder") < reversedChain.indexOf("General Manager"));
+ok("rankedLeaders puts Owner above Integrator", rankedLeaders([
+  { role: "Integrator" },
+  { role: "Owner" },
+]).top.role === "Owner");
+
+const ceoOnlyThree = buildOwnershipChartHTML(chartSix({
+  leadership: [{ role: "CEO", owner: "Morgan Ellis", status: "filled", summary: "Vision, strategy, and owner decisions" }],
+}));
+const ceoOnlySix = buildOwnershipChartHTML(chartSix({
+  view: "six-functions",
+  leadership: [{ role: "CEO", owner: "Morgan Ellis", status: "filled", summary: "Vision, strategy, and owner decisions", responsibilities: ["Set direction"] }],
+}));
+ok("CEO-only three-bucket keeps CEO on top", includes(chainSlice(ceoOnlyThree), "leader--top") && includes(ceoOnlyThree, "Morgan Ellis"));
+ok("CEO-only three-bucket does not invent a GM", !includes(chainSlice(ceoOnlyThree), "leader--second") && !includes(chainSlice(ceoOnlyThree), "General Manager") && !includes(chainSlice(ceoOnlyThree), "Second-in-Command"));
+ok("CEO-only three-bucket still draws the connector", includes(chainSlice(ceoOnlyThree), "chain__link"));
+ok("CEO-only six-function does not invent a GM", !includes(chainSlice(ceoOnlySix), "leader--second") && !includes(chainSlice(ceoOnlySix), "Second-in-Command"));
 
 banned(filled, "filled card");
 banned(open, "open card");
