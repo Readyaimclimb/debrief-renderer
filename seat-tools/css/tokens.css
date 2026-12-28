@@ -1,0 +1,22 @@
+/* Design tokens. Change the BRAND block per client. Leave the rest alone. */
+:root {
+  /* BRAND (override per client at render time) */
+  --brand-deep: #06104d;        /* dark brand color: bands, headers. White text must pass 4.5:1 on it */
+  --brand-deeper: #03092d;      /* brand-deep mixed 42% toward black: gradient end, footer */
+  --brand-accent: #ffc60b;      /* bright brand color: rules, bullets, open seats */
+  --brand-text: #0077b3;        /* brand color used as TEXT on light. Must pass 4.5:1 on white */
+  --brand-accent-on-dark: #ffc60b; /* accent used as text on brand-deep */
+  --on-accent: #020416;         /* text on top of brand-accent */
+  --open-tint: #fff3c4;         /* pale accent: background of an open seat */
+
+  /* NEUTRALS (same for every client) */
+  --ink: #14181d;  --body: #2b3138;  --muted: #59616a;
+  --line: #e0dbd2; --off: #f5f3ef;   --paper: #faf8f4; --card: #ffffff;
+
+  /* MEANING (same for every client) */
+  --good: #1e7a46; --good-tint: #edf5f0;
+
+  --font: "Arimo", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --shadow: 0 2px 8px rgba(15, 26, 39, .07);
+  --icon-radius: 4px;           /* icon tiles only. Every other corner is square */
+}
