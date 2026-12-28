@@ -27,6 +27,7 @@ const { buildJobAdHTML } = require("./jobad-engine.js");
 const { buildOneSheetHTML } = require("./assemble-onesheet.js");
 const { buildPlaybookHTML } = require("./assemble-playbook.js"); // PROOF: one-page Arimo font test — remove with its route after verifying
 const { buildCultureHTML } = require("./assemble-culture.js"); // Culture Codified deck — /culture-proof now; authed route at collapse
+const { buildHiringGuideHTML, buildInterviewKitHTML } = require("./assemble-hiring-guide.js");
 const { extractDominantColors } = require("./sampler.js");
 const { resolveDeckBrand } = require("./brand-read.js");
 
@@ -549,6 +550,60 @@ app.get("/culture-proof", async (req, res) => {
     res.status(500).json({ error: "proof failed", detail: String(err && err.message || err) });
   }
 });
+
+function hiringPayloadReady(body) {
+  const src = body && typeof body === "object" ? body : {};
+  return !!(src.company || src.name || src.code || src.seat || src.role || src.definition
+    || src.jobad || src.jobAd || src.ctx || (src.brand && (src.brand.clientName || src.brand.company)));
+}
+
+async function renderSeatPdf(req, res, kind) {
+  if (SHARED_SECRET && req.get("x-render-secret") !== SHARED_SECRET) {
+    return res.status(401).json({ error: "unauthorized" });
+  }
+  try {
+    const body = req.body || {};
+    if (!hiringPayloadReady(body)) {
+      return res.status(400).json({ error: "company, seat, role, definition, or ctx is required" });
+    }
+    const html = kind === "kit" ? buildInterviewKitHTML(body) : buildHiringGuideHTML(body);
+    const browser = await getBrowser();
+    const page = await browser.newPage();
+    await page.setViewport({ width: 816, height: 1056 });
+    await page.setContent(html, { waitUntil: "networkidle0" });
+    await page.evaluate(() => document.fonts.ready);
+    const pdf = await page.pdf({
+      width: "8.5in",
+      height: "11in",
+      printBackground: true,
+      preferCSSPageSize: true,
+      margin: { top: 0, right: 0, bottom: 0, left: 0 },
+    });
+    await page.close();
+    const pdfBuffer = Buffer.isBuffer(pdf) ? pdf : Buffer.from(pdf);
+    const seat = (body.seat && (body.seat.title || body.seat)) || (body.role && (body.role.title || body.role.name))
+      || (body.ctx && body.ctx.role) || (body.definition && body.definition.role) || "seat";
+    const slug = String(seat).replace(/[^a-z0-9]+/gi, "-").toLowerCase();
+    const fname = slug + (kind === "kit" ? "-interview-kit.pdf" : "-hiring-guide.pdf");
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="${fname}"`);
+    res.setHeader("Content-Length", pdfBuffer.length);
+    res.status(200).end(pdfBuffer);
+  } catch (err) {
+    console.error((kind === "kit" ? "interview-kit-pdf" : "hiring-guide-pdf") + " error:", err);
+    res.status(500).json({ error: "PDF generation failed", detail: String(err && err.message || err) });
+  }
+}
+
+// ── /hiring-guide-pdf and /interview-kit-pdf ──────────────────────────────
+//  Seat Hiring Guide and Printable Interview Kit. Accepts the live client
+//  record plus a seat (definition, job ad, scorecard, PI Job Target). Older
+//  definition-pdf and jobad-pdf shapes still render. Same warm Chrome, US
+//  Letter, streamed back as a download. The renderer NEVER calls a model.
+app.post("/hiring-guide-pdf", (req, res) => renderSeatPdf(req, res, "guide"));
+app.post("/interview-kit-pdf", (req, res) => renderSeatPdf(req, res, "kit"));
+app.post("/seat-hiring-guide-pdf", (req, res) => renderSeatPdf(req, res, "guide"));
+app.post("/hiring-kit-pdf", (req, res) => renderSeatPdf(req, res, "kit"));
 
 // ── /site-colors ─────────────────────────────────────────────────────────
 //  Load a URL in REAL Chrome (so JS-applied color, image logos, and external
