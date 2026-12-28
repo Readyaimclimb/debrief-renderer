@@ -23,6 +23,7 @@
 // ════════════════════════════════════════════════════════════════════════
 const E = require("./debrief-engine.js");
 const { esc, DS_TOKENS, titleBlock } = E;
+const { lex, vocabularyOf } = require("./lexicon.js");
 
 // ── geometry budget (px), mirroring roadmap-engine.js / pages.js ──
 const PAGE_H = 1056, CONTENT_TOP = 56, FOOTER_RESERVE = 80;
@@ -138,7 +139,7 @@ function fullCard(heading, bodyHTML, contentHeight, accent = ACCENT) {
 
 // The Obsessions — ONE section; each obsession is its own item-card so the
 // section can split between cards ONLY if it's taller than a full page.
-function obsessionsSection(obsessions) {
+function obsessionsSection(obsessions, vocabulary) {
   const list = (obsessions || []).filter(o => o && (o.name || (o.behaviors || []).length));
   if (!list.length) return null;
   const items = list.map((o, idx) => {
@@ -155,11 +156,14 @@ function obsessionsSection(obsessions) {
       </div>`;
     return { html, height };
   });
-  return groupSection("The 3 Obsessions", items, NAVY);
+  const title = vocabularyOf(vocabulary) === "pinnacle"
+    ? "The 3 Obsessions"
+    : lex({ vocabulary }, "obsession");
+  return groupSection(title, items, NAVY);
 }
 
 // Win-the-Week scorecard: ONE section; each KPI its own item-card.
-function winTheWeekSection(kpis) {
+function winTheWeekSection(kpis, vocabulary) {
   const list = (kpis || []).filter(k => k && (k.metric || k.definition || k.target));
   if (!list.length) return null;
   const items = list.map((k) => {
@@ -171,7 +175,10 @@ function winTheWeekSection(kpis) {
     const height = 30 + estLines(k.definition, 66) * 22 + 28;
     return { html, height };
   });
-  return groupSection("Win the Week — Scorecard", items, ACCENT);
+  const title = vocabularyOf(vocabulary) === "pinnacle"
+    ? "Win the Week scorecard"
+    : lex({ vocabulary }, "kpi");
+  return groupSection(title, items, ACCENT);
 }
 
 // What Great Looks Like: ONE section; each statement its own item-card.
@@ -278,12 +285,12 @@ function renderSection(sec, sliceItems, cont) {
 }
 
 // build the ordered list of SECTIONS for the definition
-function definitionSections(def) {
+function definitionSections(def, vocabulary) {
   const v = def || {};
   return [
     soloSection(purposeHero(v.rolePurpose, v.primaryGoal)),
-    obsessionsSection(v.obsessionsFull),
-    winTheWeekSection(v.winTheWeekKpis),
+    obsessionsSection(v.obsessionsFull, vocabulary),
+    winTheWeekSection(v.winTheWeekKpis, vocabulary),
     whatGreatSection(v.whatGreatLooksLike),
     playbooksSection(v.playbooks),
     soloSection(scopeBlock(v.reportsTo, v.crossFunctional)),
@@ -297,7 +304,7 @@ function definitionSections(def) {
 //  "(cont.)" header. Multiple whole sections share a page when they both fit.
 // ════════════════════════════════════════════════════════════════════════
 function paginate(def, ctx, brand, startPage) {
-  const sections = definitionSections(def);
+  const sections = definitionSections(def, brand && brand.vocabulary);
   const pages = [];
   let pageIdx = 0;
 

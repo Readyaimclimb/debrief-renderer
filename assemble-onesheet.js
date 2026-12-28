@@ -63,7 +63,7 @@ function buildOneSheetHTML({ prep_blocks, ctx, brand, logoDark }) {
         ? "Where this person's natural wiring fits the seat — and where it stretches. The stretches are what to probe, and what to support in the first 90 days."
         : needsMatch
           ? "PI is on and this role's target is ready — we just need to match this candidate to their Predictive Index to show the fit."
-          : "Not whether they can do the job — whether they'll do it well, sustainably, over the long haul.",
+          : "The ranges below describe this seat. The questions are there to explore in the interview.",
       brand, pageNo));
     pageNo++;
     out.push(

@@ -28,6 +28,7 @@ const { buildOneSheetHTML } = require("./assemble-onesheet.js");
 const { buildPlaybookHTML } = require("./assemble-playbook.js"); // PROOF: one-page Arimo font test — remove with its route after verifying
 const { buildCultureHTML } = require("./assemble-culture.js"); // Culture Codified deck — /culture-proof now; authed route at collapse
 const { extractDominantColors } = require("./sampler.js");
+const { resolveDeckBrand } = require("./brand-read.js");
 
 const app = express();
 app.use(express.json({ limit: "2mb" }));
@@ -142,20 +143,22 @@ app.post("/onesheet-pdf", async (req, res) => {
 });
 
 // ── /culture-pdf ─────────────────────────────────────────────────────────
-//  The authed sibling of /culture-proof. The app's forwarder (api/culture-pdf.js)
-//  POSTs { code }; we look up the client's REAL stored values[] + culture from
-//  clients.js (resolveClient → Redis, getClient fallback) and render the Culture
-//  Codified deck. Same warm Chrome, same 8.5×11, streamed back as a download.
-//  The renderer NEVER calls a model — it renders what the tenant already stored.
+//  The app's forwarder (api/culture-pdf.js) POSTs the live client record:
+//  values, culture, branding, and vocabulary. A body with only { code } still
+//  resolves a built-in demo client. Same warm Chrome, same 8.5×11, streamed
+//  back as a download. The renderer NEVER calls a model.
 app.post("/culture-pdf", async (req, res) => {
   if (SHARED_SECRET && req.get("x-render-secret") !== SHARED_SECRET) {
     return res.status(401).json({ error: "unauthorized" });
   }
   try {
-    const { code } = req.body || {};
-    if (!code) return res.status(400).json({ error: "code is required" });
+    const body = req.body || {};
+    const code = body.code;
+    if (!code && !body.values && !body.company && !body.culture) {
+      return res.status(400).json({ error: "code is required" });
+    }
     const clientsMod = await import("./clients.js");
-    const client = await clientsMod.resolveClient(code);
+    const client = await clientsMod.resolveClient(body);
     if (!client) return res.status(404).json({ error: "client not found" });
 
     const values = Array.isArray(client.values) ? client.values : [];
@@ -164,14 +167,13 @@ app.post("/culture-pdf", async (req, res) => {
       return res.status(422).json({ error: "no_content", detail: "Add core values or a purpose before generating the Culture Codified." });
     }
 
-    const b = client.branding || {};
-    const brand = {
-      code,
-      clientName: client.company || b.clientName || "Client",
-      navy: b.brandNavy || b.navy || "#171758",
-      blue: b.blue || b.accent || "#1F6FB2",
-      logoDark: b.logoDark || "",
-    };
+    const brand = resolveDeckBrand({
+      ...(client.branding || {}),
+      code: code || "",
+      clientName: client.company || (client.branding && client.branding.clientName) || "Client",
+      vocabulary: client.vocabulary,
+      branding: client.branding || {},
+    }, { company: client.company });
     const html = buildCultureHTML({ ctx: { company: brand.clientName }, brand, values, culture });
 
     const browser = await getBrowser();
@@ -192,19 +194,21 @@ app.post("/culture-pdf", async (req, res) => {
 });
 
 // ── /playbook-pdf ────────────────────────────────────────────────────────
-//  The authed sibling of /playbook-proof. Same { code } → resolveClient → render
-//  contract as /culture-pdf. The Hiring Playbook is built from the tenant's core
-//  values[] (buildPlaybookHTML derives the interview system + deck length from
-//  values.length). Streamed back as a download.
+//  Same live-payload contract as /culture-pdf. A body with only { code } still
+//  resolves a built-in demo client. The Hiring Playbook is built from the
+//  tenant's core values[]. Streamed back as a download.
 app.post("/playbook-pdf", async (req, res) => {
   if (SHARED_SECRET && req.get("x-render-secret") !== SHARED_SECRET) {
     return res.status(401).json({ error: "unauthorized" });
   }
   try {
-    const { code } = req.body || {};
-    if (!code) return res.status(400).json({ error: "code is required" });
+    const body = req.body || {};
+    const code = body.code;
+    if (!code && !body.values && !body.company) {
+      return res.status(400).json({ error: "code is required" });
+    }
     const clientsMod = await import("./clients.js");
-    const client = await clientsMod.resolveClient(code);
+    const client = await clientsMod.resolveClient(body);
     if (!client) return res.status(404).json({ error: "client not found" });
 
     const values = Array.isArray(client.values) ? client.values : [];
@@ -212,14 +216,13 @@ app.post("/playbook-pdf", async (req, res) => {
       return res.status(422).json({ error: "no_content", detail: "Add core values before generating the Hiring Playbook." });
     }
 
-    const b = client.branding || {};
-    const brand = {
-      code,
-      clientName: client.company || b.clientName || "Client",
-      navy: b.brandNavy || b.navy || "#171758",
-      blue: b.blue || b.accent || "#1F6FB2",
-      logoDark: b.logoDark || "",
-    };
+    const brand = resolveDeckBrand({
+      ...(client.branding || {}),
+      code: code || "",
+      clientName: client.company || (client.branding && client.branding.clientName) || "Client",
+      vocabulary: client.vocabulary,
+      branding: client.branding || {},
+    }, { company: client.company });
     const html = buildPlaybookHTML({ ctx: { company: brand.clientName }, brand, values });
 
     const browser = await getBrowser();
@@ -297,8 +300,9 @@ app.post("/definition-pdf", async (req, res) => {
       navy: brand.navy || "#171758",
       navyDark: brand.navyDark || "#0A0A34",
       accent: brand.accent || "#EA6B47",
-      blue: brand.blue || "#4F79C2",
+      blue: brand.blue || brand.brandColor || "#4F79C2",
       date: brand.date || new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }),
+      vocabulary: brand.vocabulary,
     };
     const html = buildDefinitionHTML({ definition, ctx, brand: safeBrand, logoDark });
     const browser = await getBrowser();

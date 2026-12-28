@@ -6,7 +6,7 @@
 const E = require("./debrief-engine.js");
 const { esc, TOKEN_HEX, TOKEN_BG, titleBlock, lightPage, footer,
         SIGNAL_TOKEN, SIGNAL_LABEL, VALUE_VERDICT_TOKEN, VALUE_VERDICT_LABEL,
-        RATING_TOKEN, VERDICT_TITLE } = E;
+        RATING_TOKEN } = E;
 
 // ── geometry budget (px). Page is 1056 tall; usable content height between the
 //    title block and the pinned footer. These are conservative so we never
@@ -60,49 +60,7 @@ function coverMeta(label, val, flex, pad) {
 }
 function numWord(n){ return ({1:"one",2:"two",3:"three",4:"four",5:"five",6:"six"})[n] || String(n); }
 
-// ── PAGE 2 · PANEL VERDICT (light) ──
-function verdictPage(report, ctx, brand, pageNo) {
-  const title = VERDICT_TITLE[report.recommendation] || VERDICT_TITLE.probe;
-  const vetoBadge = report.vetoTriggered
-    ? `<div style="margin-top:14px; display:inline-flex; align-items:center; gap:9px; background:${TOKEN_HEX.danger}; color:#fff; padding:8px 15px; border-radius:2px;"><span style="font-size:14px; line-height:1;">&#9873;</span><span style="font-size:12px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase;">Values veto triggered</span></div>`
-    : "";
-  // case-for / case-against: use report fields if present, else derive sensible defaults
-  const caseFor = report.caseFor || deriveCaseFor(report);
-  const caseAgainst = report.caseAgainst || deriveCaseAgainst(report);
-  const inner = `
-    <span style="font-size:12px; font-weight:700; letter-spacing:0.12em; text-transform:uppercase; color:var(--cd-accent);">Panel Verdict · ${esc(ctx.candidate)}</span>
-    <h2 style="margin:14px 0 0; font-weight:900; font-size:46px; line-height:1.0; letter-spacing:-0.025em; color:var(--text-strong);">${esc(title)}</h2>
-    ${vetoBadge}
-    <div style="width:56px; height:4px; background:var(--cd-accent); margin:26px 0 24px;"></div>
-    <p style="margin:0; font-size:17px; line-height:1.6; color:var(--text-body); max-width:680px;">${esc(report.recommendationRationale)}</p>
-    <div style="margin-top:34px; background:var(--rac-navy); color:#fff; padding:30px 34px; border-left:4px solid ${report.vetoTriggered ? TOKEN_HEX.danger : "var(--cd-accent)"};">
-      <div style="font-size:11px; font-weight:700; letter-spacing:0.12em; text-transform:uppercase; color:var(--cd-accent); margin-bottom:14px;">What the panel actually established</div>
-      <p style="margin:0; font-size:17px; line-height:1.55; color:rgba(255,255,255,0.92);">${esc(report.candidateSummary)}</p>
-    </div>
-    <div style="margin-top:26px; display:grid; grid-template-columns:1fr 1fr; gap:18px;">
-      <div style="background:#fff; border:1px solid var(--border-subtle); border-top:3px solid ${TOKEN_HEX.good}; padding:22px 24px; box-shadow:var(--shadow-card);">
-        <div style="font-size:10.5px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:${TOKEN_HEX.good}; margin-bottom:10px;">The case for</div>
-        <p style="margin:0; font-size:14px; line-height:1.55; color:var(--text-body);">${esc(caseFor)}</p>
-      </div>
-      <div style="background:#fff; border:1px solid var(--border-subtle); border-top:3px solid ${TOKEN_HEX.danger}; padding:22px 24px; box-shadow:var(--shadow-card);">
-        <div style="font-size:10.5px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:${TOKEN_HEX.danger}; margin-bottom:10px;">The case against</div>
-        <p style="margin:0; font-size:14px; line-height:1.55; color:var(--text-body);">${esc(caseAgainst)}</p>
-      </div>
-    </div>`;
-  return lightPage(inner, brand, pageNo);
-}
-// derive a one-liner from the strongest positive / negative criteria if synthesis didn't supply
-function deriveCaseFor(report) {
-  const s = (report.criteria || []).find((c) => c.signal === "strong");
-  return s ? s.evidence : "The panel found verifiable strengths in the candidate's track record.";
-}
-function deriveCaseAgainst(report) {
-  const c = (report.criteria || []).find((x) => x.signal === "concern")
-        || (report.valuesLane || []).find((v) => v.verdict === "veto");
-  return c ? c.evidence : "The panel surfaced concerns that warrant resolution before advancing.";
-}
-
-// ── PAGE 3 · OUTCOMES & COMPETENCIES (light, PAGINATES) ──
+// ── PAGE 2 · OUTCOMES & COMPETENCIES (light, PAGINATES) ──
 function competencyRow(c) {
   const tok = SIGNAL_TOKEN[c.signal] || "muted";
   const who = (c.interviewers || []).join(", ");
@@ -293,5 +251,5 @@ function paginateRows(cfg) {
 }
 
 module.exports = {
-  coverPage, verdictPage, competencyPages, valuesPages, splitsPage, closingPage,
+  coverPage, competencyPages, valuesPages, splitsPage, closingPage,
 };
