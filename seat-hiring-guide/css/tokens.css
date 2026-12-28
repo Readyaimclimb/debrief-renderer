@@ -1,0 +1,9 @@
+/* Per-client brand colors. Swap these values to rebrand everything. */
+:root{
+  --deep:#07143a;
+  --deeper:#040c22;
+  --acc:#fdb00f;
+  --accT:#0b43b0;
+  --accD:#fdb00f;
+  --onAcc:#020610;
+}
