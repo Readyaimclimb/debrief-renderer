@@ -37,7 +37,7 @@ function brandingOf(brand) {
 
 function pickDefined(top) {
   const out = {};
-  for (const key of ["brandColor", "blue", "accent", "navy", "brandNavy", "logo", "logoDark", "tagline", "clientName", "code", "vocabulary", "poweredBy"]) {
+  for (const key of ["brandColor", "blue", "accent", "navy", "brandNavy", "logo", "logoDark", "tagline", "clientName", "code", "vocabulary", "poweredBy", "textAccent", "logoBg", "logoDarkOnly"]) {
     if (top[key] != null && top[key] !== "") out[key] = top[key];
   }
   return out;
@@ -84,6 +84,9 @@ function resolveDeckBrand(brand, ctx) {
     url: src.url || bd.url || "www.gettrueseat.com",
     vocabulary: vocabularyOf(src.vocabulary || bd.vocabulary),
     poweredBy: poweredByLine(src),
+    textAccent: hexColor(bd.textAccent || src.textAccent, ""),
+    logoBg: hexColor(bd.logoBg || src.logoBg, ""),
+    logoDarkOnly: bd.logoDarkOnly === true || src.logoDarkOnly === true,
     logo: clientLogos.light,
     logoDark: clientLogos.dark,
     branding: {

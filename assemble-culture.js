@@ -1,448 +1,756 @@
 // ════════════════════════════════════════════════════════════════════════
-//  TRUESEAT — Culture Codified assembler (FULL 24-page manager's playbook)
-//  Sister deck to assemble-playbook.js. Shares every primitive in
-//  playbook-pages.js + the same brand/values contract. The renderer NEVER calls
-//  a model — it renders stored values[] + config text.
-//
-//  Reference: Summit_Mechanical_Culture_Codified.pdf (24 physical pages;
-//  cover + back cover UNCOUNTED, interiors footer /24).
-//
-//  PAGE MAP (physical page → footer counter):
-//    phys 01  cover                                       (no counter)
-//    phys 02  section-opener 01/09 Our Foundation         footer 01 / 24
-//    phys 03  light: Purpose / Mission / Core Values       footer 02 / 24
-//    phys 04  section-opener  Introduction                 footer 03 / 24
-//    phys 05  light: From Words to Behavior                footer 04 / 24
-//    phys 06  section-opener  Core Values Defined           footer 05 / 24
-//    phys 07  light: How to Read the Ladder                footer 06 / 24
-//    phys 08  behavior-ladder value 1/N                     footer 07 / 24
-//    phys 09  behavior-ladder value 2/N                     footer 08 / 24
-//    phys 10  behavior-ladder value 3/N                     footer 09 / 24
-//    phys 11  light: The 4-Week Rotation                    footer 10 / 24
-//    phys 12  light: Core Values Scorecard                  footer 11 / 24
-//    phys 13  light: Coaching & Accountability (escalation) footer 12 / 24
-//    phys 14  section-opener  Hiring for Core Values        footer 13 / 24
-//    phys 15  light: Character Is Not Trainable             footer 14 / 24
-//    phys 16  hiring-questions value 1/N                    footer 15 / 24
-//    phys 17  hiring-questions value 2/N                    footer 16 / 24
-//    phys 18  hiring-questions value 3/N                    footer 17 / 24
-//    phys 19  light: Promotions & People Decisions          footer 18 / 24
-//    phys 20  light: Field Execution                        footer 19 / 24
-//    phys 21  light: Manager Expectations                   footer 20 / 24
-//    phys 22  section-opener  The Standard Is Set           footer 21 / 24
-//    phys 23  light: The Behavior You Celebrate             footer 22 / 24
-//    phys 24  back cover (CTA + brand lockup)               (no counter)
-//
-//  TWO value-driven blocks (behavior ladders pp.8-10 + hiring questions
-//  pp.16-18), so the counted total scales by 2·(renderedValuePages - 3) from
-//  the 24 baseline. count-from-data: the /NN denominator is NEVER hard-coded.
+//  TRUESEAT — Culture Codified assembler (2027 Claude Design layout)
+//  Model-free. Ports culture-codified/build.py + style.css. Live client data
+//  fills logo, colors, values, and the words written from them.
 // ════════════════════════════════════════════════════════════════════════
-const T = require("./deliverable-tokens.js");
-const E = require("./debrief-engine.js"); // DS_TOKENS only (light palette)
-const P = require("./playbook-pages.js");
+const fs = require("fs");
+const path = require("path");
 const { adaptValues } = require("./value-read.js");
 const { resolveDeckBrand } = require("./brand-read.js");
-const { lex } = require("./lexicon.js");
 
-const DOC = "Culture Codified";
+const ROOT = path.join(__dirname, "culture-codified");
+const ICONS = JSON.parse(fs.readFileSync(path.join(ROOT, "images", "icons.json"), "utf8"));
+const STYLE = fs.readFileSync(path.join(ROOT, "css", "culture-codified.css"), "utf8");
 
-function numberWord(n) {
-  const W = ["zero", "one", "two", "three", "four", "five", "six", "seven",
-             "eight", "nine", "ten", "eleven", "twelve"];
-  return (n >= 0 && n <= 12) ? W[n] : String(n);
+const ICON_CYCLE = ["shield-check", "user-check", "search", "users", "trending-up", "mountain"];
+
+function b64File(file, mime) {
+  return "data:" + mime + ";base64," + fs.readFileSync(file).toString("base64");
+}
+
+const FONT_CSS = [400, 700].flatMap((w) => ["normal", "italic"].map((s) => {
+  const file = path.join(ROOT, "fonts", "arimo-latin-" + w + "-" + s + ".woff2");
+  return '@font-face{font-family:Arimo;font-weight:' + w + ";font-style:" + s
+    + ";src:url(" + b64File(file, "font/woff2") + ") format('woff2')}";
+})).join("");
+
+const RAC_DARK = b64File(path.join(ROOT, "images", "rac-logo-on-dark.png"), "image/png");
+const RAC_LIGHT = b64File(path.join(ROOT, "images", "rac-logo-on-light.png"), "image/png");
+
+const esc = (s) => String(s == null ? "" : s)
+  .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const escAttr = (s) => esc(s).replace(/"/g, "&quot;");
+
+function rgb(h) {
+  const s = String(h || "").replace("#", "");
+  return [0, 2, 4].map((i) => parseInt(s.slice(i, i + 2), 16) || 0);
+}
+function hx(c) {
+  return "#" + c.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
+}
+function lum(h) {
+  const f = (v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  const [r, g, b] = rgb(h).map((v) => f(v / 255));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+function contrast(a, b) {
+  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+}
+function mix(a, b, t) {
+  return hx(rgb(a).map((x, i) => x + (rgb(b)[i] - x) * t));
+}
+function legible(c, ground, want) {
+  const target = want == null ? 4.6 : want;
+  const to = lum(ground) > 0.4 ? "#000000" : "#ffffff";
+  for (let i = 0; i <= 100; i += 2) {
+    const m = mix(c, to, i / 100);
+    if (contrast(m, ground) >= target) return m;
+  }
+  return to;
+}
+
+function icon(name, size, weight) {
+  const n = ICONS[name] ? name : "mountain";
+  const s = size || 20;
+  const w = weight || 2;
+  return '<svg class="ic" width="' + s + '" height="' + s
+    + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + w
+    + '" stroke-linecap="round" stroke-linejoin="round">' + ICONS[n] + "</svg>";
+}
+
+function words(n) {
+  return ({ 3: "three", 4: "four", 5: "five", 6: "six" })[n] || String(n);
+}
+
+function firstText() {
+  for (let i = 0; i < arguments.length; i += 1) {
+    const t = String(arguments[i] == null ? "" : arguments[i]).trim();
+    if (t) return t;
+  }
+  return "";
+}
+
+function take3(list, fallback) {
+  const src = Array.isArray(list) ? list.map((x) => String(x || "").trim()).filter(Boolean) : [];
+  const out = src.slice(0, 3);
+  while (out.length < 3) out.push(fallback || "Add this line in the client record.");
+  return out;
+}
+
+function shortName(full) {
+  const name = String(full || "").trim();
+  if (!name) return "the company";
+  const parts = name.split(/\s+/);
+  if (parts.length < 2) return name;
+  const generic = new Set(["inc", "inc.", "llc", "co", "co.", "company", "corp", "corp.", "group"]);
+  const last = parts[parts.length - 1].toLowerCase().replace(/[.,]/g, "");
+  if (parts.length === 2 && generic.has(last)) return parts[0];
+  return name;
+}
+
+function hiringQuestions(value) {
+  const raw = [];
+  const pushQ = (q) => {
+    if (!q) return;
+    if (typeof q === "string" && q.trim()) raw.push({ q: q.trim(), listen: "", watch: "" });
+    else if (typeof q === "object") {
+      raw.push({
+        q: firstText(q.q, q.question),
+        listen: firstText(q.listen, q.listenFor),
+        watch: firstText(q.watch, q.watchFor),
+      });
+    }
+  };
+  (Array.isArray(value.questions) ? value.questions : []).forEach(pushQ);
+  (Array.isArray(value.hiringQuestions) ? value.hiringQuestions : []).forEach(pushQ);
+  if (!raw.length && value.question) pushQ(value.question);
+  const excellence = take3(value.excellence, "A specific story with a clear action.");
+  const anti = take3(value.antiValue, "A vague story with no action.");
+  const out = [];
+  for (let i = 0; i < 2; i += 1) {
+    const src = raw[i] || {};
+    out.push({
+      q: src.q || ("Tell me about a time you lived " + (value.name || "this value") + "."),
+      listen: src.listen || excellence[i] || excellence[0],
+      watch: src.watch || anti[i] || anti[0],
+    });
+  }
+  return out;
+}
+
+function mapValue(value, index, acronym) {
+  const v = value || {};
+  const name = firstText(v.name, "Core value");
+  const phrase = firstText(v.phrase, v.definition, "How we show up.");
+  const letter = acronym ? acronym.replace(/[^A-Za-z]/g, "").charAt(index) : (name.charAt(0) || "V");
+  const iconName = (v.icon && ICONS[v.icon]) ? v.icon : ICON_CYCLE[index % ICON_CYCLE.length];
+  const moment = v.moment && typeof v.moment === "object" ? v.moment : {};
+  return {
+    letter,
+    icon: iconName,
+    name,
+    miss_name: firstText(v.miss_name, name),
+    short: firstText(v.short, phrase),
+    phrase,
+    meaning: firstText(v.meaning, v.definition, phrase),
+    behaviors: take3(v.behaviors, "Show up the way this value asks."),
+    actions: take3(v.actions, "Do the work this value requires."),
+    lens: firstText(v.lens, v.decisionLens, "Does this match who we are?"),
+    excellence: take3(v.excellence, "Lives the standard without being asked."),
+    mediocrity: take3(v.mediocrity, "Does the work and skips the value."),
+    anti: take3(v.antiValue || v.anti, "Works against the value."),
+    moment: {
+      situation: firstText(moment.situation, v.underPressure, "Write a real situation from this month. What happened, and what was at stake?"),
+      response: firstText(moment.response, v.excellenceDoes, (v.excellence && v.excellence[0]) || "Name the excellent response before the pressure hits."),
+    },
+    script: firstText(v.script, v.coachingScript,
+      "On [job], I saw [specific behavior]. " + name + " means we " + phrase.replace(/\.$/, "").toLowerCase()
+      + ". Next time, what will you do first?"),
+    questions: hiringQuestions(v),
+  };
+}
+
+function ridge(h, o) {
+  const height = h || 380;
+  const opacity = o == null ? 0.13 : o;
+  const R = [[0, 0.18], [0.16, 0.34], [0.27, 0.22], [0.46, 0.62], [0.58, 0.40], [0.71, 0.52], [0.85, 0.30], [1, 0.46]];
+  const d = "M" + R.map(([x, y]) => (x * 816).toFixed(1) + "," + (height - y * height).toFixed(1)).join(" L");
+  let paths = "";
+  for (let i = 0; i < 3; i += 1) {
+    paths += '<path d="' + d + '" fill="none" stroke="#fff" stroke-width="1.5" opacity="'
+      + (opacity * (1 - i * 0.22)).toFixed(3) + '" transform="translate(0 ' + (i * height * 0.075).toFixed(1) + ')"/>';
+  }
+  return '<svg class="ridge" width="816" height="' + height + '" viewBox="0 0 816 ' + height + '">' + paths + "</svg>";
+}
+
+function rings(s, o) {
+  const size = s || 540;
+  const opacity = o == null ? 0.05 : o;
+  let ell = "";
+  for (let i = 0; i < 7; i += 1) {
+    const r = (size / 2 * (0.22 + i * 0.78 / 7)).toFixed(1);
+    const ry = (size / 2 * (0.22 + i * 0.78 / 7) * 0.62).toFixed(1);
+    ell += '<ellipse cx="' + (size / 2) + '" cy="' + (size / 2) + '" rx="' + r + '" ry="' + ry
+      + '" fill="none" stroke="#fff" stroke-width="1.25" opacity="' + opacity + '"/>';
+  }
+  return '<svg class="rings" width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + " " + size + '">' + ell + "</svg>";
+}
+
+function head(eb, title, lead) {
+  return '<header class="ph"><div class="eb">' + esc(eb) + "</div><h2>" + esc(title)
+    + '</h2><i class="rule"></i>' + (lead ? '<p class="lead">' + esc(lead) + "</p>" : "") + "</header>";
+}
+
+function bl(items, cls) {
+  return '<ul class="bl ' + (cls || "") + '">' + items.map((x) => "<li>" + esc(x) + "</li>").join("") + "</ul>";
+}
+
+function mark(v, acronym, cls) {
+  return '<span class="mark ' + (cls || "") + '">' + (acronym ? esc(v.letter) : icon(v.icon, 22, 2)) + "</span>";
+}
+
+function chart(dots) {
+  const X = (v) => 46 + (v - 1) / 9 * 286;
+  const Y = (v) => 262 - (v - 1) / 9 * 246;
+  const L = 5.25;
+  const T = 8.75;
+  const rc = (a, b, c, d, f) => '<rect x="' + X(a).toFixed(1) + '" y="' + Y(d).toFixed(1)
+    + '" width="' + (X(b) - X(a)).toFixed(1) + '" height="' + (Y(c) - Y(d)).toFixed(1) + '" fill="' + f + '"/>';
+  let g = rc(1, L, L, 10, "#e3efe8") + rc(L, 10, L, 10, "#bfdccb") + rc(T, 10, T, 10, "#14532f")
+    + rc(1, L, 1, L, "#dcdbdb") + rc(L, 10, 1, L, "#f3dfb4");
+  for (let v = 1; v <= 10; v += 1) {
+    g += '<path d="M' + X(v).toFixed(1) + " " + Y(1) + "V" + Y(10) + "M" + X(1) + " " + Y(v).toFixed(1) + "H" + X(10)
+      + '" stroke="#fff" stroke-width="1" opacity=".75"/>'
+      + '<text x="' + X(v).toFixed(1) + '" y="279" text-anchor="middle" class="tk">' + v + "</text>"
+      + '<text x="37" y="' + (Y(v) + 4).toFixed(1) + '" text-anchor="end" class="tk">' + v + "</text>";
+  }
+  g += '<path d="M' + X(L).toFixed(1) + " " + Y(1) + "V" + Y(10) + "M" + X(1) + " " + Y(L).toFixed(1) + "H" + X(10)
+    + '" stroke="var(--acc)" stroke-width="2.5"/>';
+  if (dots && dots.length) {
+    const lb = (x, y, s, f, z) => '<text x="' + x + '" y="' + y + '" text-anchor="end" font-size="' + (z || 11)
+      + '" font-weight="700" fill="' + (f || "#14181d") + '">' + s + "</text>";
+    g += lb(X(L) - 6, Y(L) - 6, "B") + lb(X(T) - 6, Y(L) - 6, "A potential")
+      + lb(X(10) - 5, Y(10) + 12, "A", "#fff") + lb(X(L) - 6, Y(1) - 6, "C") + lb(X(10) - 6, Y(1) - 6, "B/C");
+  } else {
+    const lb = (x, y, s, f, z) => '<text x="' + X(x).toFixed(1) + '" y="' + (Y(y) + 6).toFixed(1)
+      + '" text-anchor="middle" font-size="' + (z || 17) + '" font-weight="700" fill="' + (f || "#14181d") + '">' + s + "</text>";
+    g += lb(3.1, 7.6, "B") + lb(7.0, 7.2, "A potential") + lb(9.4, 9.4, "A", "#fff") + lb(3.1, 3, "C") + lb(7.6, 3, "B/C");
+  }
+  g += '<text x="189" y="297" text-anchor="middle" class="ax">PRODUCTIVITY</text>'
+    + '<text transform="translate(12 139) rotate(-90)" text-anchor="middle" class="ax">CULTURE</text>';
+  (dots || []).forEach(([ini, prod, cult]) => {
+    g += '<circle cx="' + X(prod).toFixed(1) + '" cy="' + Y(cult).toFixed(1)
+      + '" r="9.5" fill="var(--deep)" stroke="#fff" stroke-width="2"/>'
+      + '<text x="' + X(prod).toFixed(1) + '" y="' + (Y(cult) + 3.2).toFixed(1)
+      + '" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">' + esc(ini) + "</text>";
+  });
+  return '<svg class="ch" viewBox="0 0 340 302" width="340" height="302">' + g + "</svg>";
+}
+
+function logoTag(src, height) {
+  if (!src) return "";
+  return '<img src="' + escAttr(src) + '" style="height:' + height + 'px">';
 }
 
 function buildCultureHTML({ ctx, brand, values, culture }) {
-  // culture — client-level identity fields { acronym, purpose, mission } from
-  // clients.js (the `culture` allowlist field). Optional: every read below has
-  // a white-label-safe generic fallback, so a tenant that hasn't set them still
-  // renders a complete page — in Trueseat voice, never another tenant's prose.
   const cult = (culture && typeof culture === "object") ? culture : {};
   const b = resolveDeckBrand(brand, ctx);
-  // shortName — conversational client name for body prose ("Summit is built on
-  // three core values"), matching the reference. Same derivation as the playbook
-  // assembler: trim a trailing generic business word only on a two-token name,
-  // so Summit Mechanical → Summit while Contractor Dynamics stays whole.
-  const shortName = (() => {
-    const full = String(b.clientName || "").trim();
-    if (!full) return "";
-    const parts = full.split(/\s+/);
-    if (parts.length < 2) return full;
-    const GENERIC = new Set([
-      "mechanical", "hvac", "inc", "inc.", "llc", "l.l.c.", "co", "co.",
-      "company", "corp", "corp.", "group", "services", "service", "heating",
-      "cooling", "controls", "plumbing", "electric", "electrical", "contractors",
-      "contracting", "solutions", "systems", "industries", "enterprises",
-    ]);
-    const last = parts[parts.length - 1].toLowerCase().replace(/[.,]/g, "");
-    if (parts.length === 2 && GENERIC.has(last)) return parts[0];
-    return full;
-  })();
+  const adapted = adaptValues(values);
+  const nRaw = adapted.length;
+  const n = Math.max(1, Math.min(6, nRaw || 1));
+  const bodyN = Math.max(3, Math.min(6, nRaw || 3));
+  const NAME = b.clientName || (ctx && ctx.company) || "Client";
+  const SHORT = firstText(cult.short, shortName(NAME));
+  const ACR = (cult.acronym && String(cult.acronym).replace(/[^A-Za-z]/g, "").length === n)
+    ? String(cult.acronym).replace(/[^A-Za-z]/g, "")
+    : "";
+  const NW = words(n);
+  const pinnacle = b.vocabulary === "pinnacle";
+  const rocks = pinnacle;
+  const RONE = rocks ? "Rock" : "priority";
+  const RMANY = rocks ? "Rocks" : "priorities";
+  const RCAP = rocks ? "Rocks" : "Priorities";
+  const assess = pinnacle ? "Talent Assessment" : "Team Assessment";
+  const missionLabel = pinnacle ? "Our pinnacle" : "Our mission";
+  const foundationKicker = pinnacle ? "Our pinnacle" : "Our foundation";
+  const rac = !!b.poweredBy;
+  const SAMPLE = "";
 
-  const tagline = b.tagline || "";
-  const url = b.url || "www.gettrueseat.com";
-  const vals = adaptValues(values);
-  const vCount = vals.length;
-  const renderedValuePages = vCount || 1;         // empty state = 1 placeholder
-  // TWO value-driven blocks, so the delta from the 24-page baseline is doubled.
-  const PT = 24 + 2 * (renderedValuePages - 3);
+  const V = (adapted.length ? adapted : [{ name: "Core value" }]).slice(0, 6).map((v, i) => mapValue(v, i, ACR));
+  while (V.length < 1) V.push(mapValue({ name: "Core value" }, 0, ACR));
+
+  const deep = b.navy || "#1b2a3b";
+  const acc = b.blue || b.brandColor || "#1F6FB2";
+  const txt = b.textAccent || acc;
+  const lgd = !!(b.logoDarkOnly || b.logoBg);
+  const th = {
+    deep,
+    deeper: mix(deep, "#000000", 0.42),
+    acc,
+    accT: legible(txt, "#f5f3ef"),
+    accD: legible(acc, deep),
+    onAcc: contrast("#ffffff", acc) >= 3.6 ? "#ffffff" : mix(deep, "#000000", 0.72),
+    tint: mix(acc, "#ffffff", 0.9),
+    lbg: lgd ? (b.logoBg || deep) : "#ffffff",
+    deepT: mix(deep, "#ffffff", 0.72),
+  };
+  const css = FONT_CSS + ":root{" + Object.keys(th).map((k) => "--" + k + ":" + th[k] + ";").join("") + "}" + STYLE;
+
+  const logo = b.logo || b.logoDark || "";
+  const logoP = logo;
+  const purpose = firstText(cult.purpose, "Say why this company exists.");
+  const mission = firstText(cult.vision, cult.pinnacle, cult.mission, "Say where this company is going.");
+  const tagline = firstText(b.tagline, cult.tagline);
+  const intro = firstText(cult.intro,
+    "Culture gets protected in the work itself, and in the first ten seconds after someone finds a miss. This playbook turns "
+    + NW + " values into behaviors you can see, coach, and grade.");
+  const valuesLine = firstText(cult.values_line, "These " + NW + " values are how we earn trust every day.");
+  const fieldLead = firstText(cult.field_lead, "The values have to show up in the work, on every customer call, and in every review. Here is where they live.");
+  const closing = firstText(cult.closing, cult.closingLine, tagline, "Now go live the standard.");
+  const huddle = firstText(cult.huddle, "team huddle");
 
   const pages = [];
-  const push = (html) => pages.push(html);
-
-  // Brand-standard page map, extended: 17 counted interior pages for a 3-value
-  // tenant (the T&C-depth rotation with labeled sub-steps + manager prompts
-  // needs TWO pages — Weeks 1-2 and Weeks 3-4 — exactly as the T&C reference
-  // spreads it). Cover + back cover uncounted. Counted total scales by ONE per
-  // value beyond the ladders' baseline. TOC page numbers below are computed
-  // from R = renderedValuePages so they always match actual render positions
-  // (fixes a prior off-by-one where TOC arithmetic drifted from the counter).
-  const R = renderedValuePages;
-  const PT16 = 14 + R; // 3 values → 17 counted
-
-  // ── phys 01: COVER (no counter) ──
-  push(P.coverPage({
-    brand: b,
-    eyebrow: "A Manager's Playbook for Living Our Core Values",
-    title: DOC,
-    subtitle: "How we lead, coach, hire, and promote by the values that make "
-      + b.clientName + " who we are.",
-    tagline, url,
-  }));
-
-  // ── phys 02: TABLE OF CONTENTS (footer 01) ──
-  push(P.lightContentPage({
-    brand: b, docTitle: DOC, eyebrow: "Inside This Playbook", title: "Table of Contents",
-    inner: P.tocList({ brand: b, entries: [
-      { n: "\u25B2", title: "Our Foundation — People Are the Product", desc: "The purpose and mission every core value serves.", page: 2 },
-      { n: 1, title: "What This Playbook Is", desc: "How we protect the culture as we grow.", page: 3 },
-      { n: 2, title: "Core Values Defined", desc: "Each value, with clear A-Player, Meets, and Unacceptable behavior.", page: 4 },
-      { n: 3, title: "Weekly System", desc: "The 4-week rotation for huddles and team meetings.", page: 5 + R },
-      { n: 4, title: "Scorecard System", desc: "Rate culture, not just output.", page: 7 + R },
-      { n: 5, title: "Coaching & Accountability", desc: "Coach the behavior, not the person.", page: 8 + R },
-      { n: 6, title: "Hiring for Core Values", desc: "Never hire someone who fails the values screen.", page: 10 + R },
-      { n: 7, title: "People Decisions", desc: "Values are hard gates.", page: 11 + R },
-      { n: 8, title: "Field Execution", desc: "How the values become daily life.", page: 12 + R },
-      { n: 9, title: "Manager Expectations", desc: "Not HR's job. Not the owner's job. Yours.", page: 13 + R },
-      { n: "\u2022", title: "The Standard Is Set", desc: numberWord(vCount || 3).replace(/^\w/, c => c.toUpperCase()) + " values. One standard. Every seat, every day.", page: 14 + R },
-    ] }),
-    pageNo: 1, pageTotal: PT16,
-  }));
-
-  // ── phys 03: OUR FOUNDATION — People Are the Product (footer 02 / 16) ──
-  //  Light page (NOT a dark opener — brand standard). Purpose + Mission from the
-  //  tenant `culture` field, white-label-safe generic fallbacks. Purpose block
-  //  only renders when set.
-  push(P.lightContentPage({
-    brand: b, docTitle: DOC, eyebrow: lex(b, "foundation"), title: "People Are the Product.",
-    intro: "The purpose and mission every core value serves.",
-    inner:
-      (cult.purpose
-        ? `<div style="font-size:11px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--text-faint); margin:22px 0 8px;">Our Purpose</div>`
-          + `<p style="margin:0 0 22px; font-size:14.5px; line-height:1.6; color:var(--text-body); max-width:690px;">${P.esc(cult.purpose)}</p>`
-        : "")
-      + (cult.mission
-        ? `<div style="font-size:11px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--text-faint); margin:0 0 8px;">Our Mission</div>`
-          + `<p style="margin:0 0 24px; font-size:14.5px; line-height:1.6; color:var(--text-body); max-width:690px;">${P.esc(cult.mission)}</p>`
-        : "")
-      + P.navyCallout({ brand: b, eyebrow: "Why This Playbook Exists",
-          headline: "Our core values are not goals to achieve.",
-          body: "They are the principles that give our goals meaning. This is who we are. This playbook turns them from words on a wall into the daily behavior of every person on the team." }),
-    pageNo: 2, pageTotal: PT16,
-  }));
-
-  // ── phys 04: 01 · WHAT THIS PLAYBOOK IS — Culture Is How We Operate (footer 03) ──
-  push(P.lightContentPage({
-    brand: b, docTitle: DOC, eyebrow: "01 · What This Playbook Is", title: "Culture Is How We Operate.",
-    intro: b.clientName + " is built on core values that shape our actions and guide our direction. As we grow, we protect our culture by keeping our values consistent, on every job, in every customer interaction, in every conversation between teammates.",
-    inner:
-      `<div style="font-size:11px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--text-faint); margin:0 0 14px;">Purpose</div>`
-      + P.leadInBullets({ brand: b, items: [
-          { lead: "", body: "Translate core values into specific, observable behaviors." },
-          { lead: "", body: "Give managers practical tools to coach, recognize, and hold accountability." },
-          { lead: "", body: "Create consistency across every crew, office, and customer interaction." },
-          { lead: "", body: "Ensure our culture stays strong as we grow." },
-        ] })
-      + `<div style="margin:20px 0 26px; border-left:4px solid ${b.blue}; padding:4px 0 4px 18px; font-size:15px; font-weight:700; line-height:1.45; color:var(--text-strong); max-width:700px;">This is not optional. Culture is not a feel-good extra — it is how we operate. Every manager is responsible for bringing these values to life.</div>`
-      + `<div style="font-size:11px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--text-faint); margin:0 0 10px;">The Manager's Role</div>`
-      + `<p style="margin:0 0 16px; font-size:13.5px; line-height:1.6; color:var(--text-body); max-width:700px;">Culture is built in the field, in one-on-ones, and in the way a manager responds when a mistake happens — or when someone goes above and beyond. As a manager at ${P.esc(shortName)}, you are the culture. Own it.</p>`
-      + P.threeBucketBlock({ brand: b, items:
-          (Array.isArray(cult.managerRoles) && cult.managerRoles.length
-            ? cult.managerRoles
-            : [
-                { title: "Model", body: "Live the values yourself, every day." },
-                { title: "Reinforce", body: "Recognize when values are lived. Name it and celebrate it." },
-                { title: "Coach", body: "Address behavior misses quickly, directly, and with care." },
-              ]
-          ).map((r) => ({ eyebrow: "", title: r.title, bullets: [r.body] })) }),
-    pageNo: 3, pageTotal: PT16,
-  }));
-
-  // ── phys 05: section-opener 02/09 Core Values Defined (dark) ──
-  push(P.sectionOpenerPage({
-    brand: b, docTitle: DOC, sectionTitle: "Core Values Defined",
-    sectionNum: 2, sectionTotal: 9,
-    headline: "The Behavior Standards.",
-    subhead: "Each value has a defining phrase and clear behavioral standards — A-Player, Meets Standard, and Unacceptable. Use this section as your reference for coaching and performance conversations.",
-    pageNo: 4, pageTotal: PT16,
-  }));
-
-  // ── behavior-ladder pages, one per value (three-column brand-standard format) ──
-  let counter = 5;
-  if (!vCount) {
-    push(P.lightContentPage({
-      brand: b, docTitle: DOC, eyebrow: "Core Values Defined",
-      title: "Define your core values to complete this playbook.",
-      intro: "Once your core values are captured in onboarding, each one renders here with its A-Player, Meets Standard, and Unacceptable behavior ladder.",
-      pageNo: counter, pageTotal: PT16,
-    }));
-    counter += 1;
-  } else {
-    vals.forEach((value, i) => {
-      const v = value || {};
-      push(P.lightContentPage({
-        brand: b, docTitle: DOC,
-        eyebrow: "02 · Behavior Standards · Value " + (i + 1) + " of " + vCount,
-        title: v.name || "Core Value",
-        intro: v.phrase
-          ? "\u201c" + v.phrase + "\u201d " + (v.definition || "")
-          : (v.definition || ""),
-        inner: P.behaviorLadderColumns({ brand: b, standards: v.standards }),
-        pageNo: counter, pageTotal: PT16,
-      }));
-      counter += 1;
-    });
+  const toc = [];
+  function add(body, tone, sec, cls, foot, key) {
+    pages.push({ body, tone: tone || "cream", cls: cls || "", foot: foot !== false, key: key || null });
+    if (sec) toc.push([sec[0], sec[1], pages.length]);
   }
 
-  // ── 03 · WEEKLY SYSTEM — two pages (Weeks 1-2, Weeks 3-4), T&C depth ──
-  //  Each week is a labeled four-step WORKFLOW (the sub-steps are the tap-through
-  //  checklist when this becomes software) + a scripted Manager Prompt. The
-  //  sub-step labels are fixed Trueseat methodology; examples interpolate the
-  //  tenant's own value names. Two pages because four weeks at this depth
-  //  cannot fit one — matches the T&C reference layout.
-  const wk = (i) => (cult.rotationPrompts || [])[i];
-  const v1name = (vals[0] && vals[0].name) || "our first value";
-  push(P.lightContentPage({
-    brand: b, docTitle: DOC, eyebrow: "03 · Weekly System · 4-Week Rotation", title: "Consistency Is the Goal.",
-    intro: "Run this system in your weekly team meetings or job huddles. Each format takes 5–10 minutes maximum. Rotate through all four each month, every month, without exception.",
-    inner: P.numberedStageList({ brand: b, items: [
-      { title: "Caught in the Act", tag: "Week 1 · Recognition", prompt: wk(0), substeps: [
-        { label: "Identify", text: "Name someone who clearly lived a value this week." },
-        { label: "Describe", text: "Be specific: what did they do, when, where, and why it mattered." },
-        { label: "Connect", text: "Tie it to the value by name: \u201cThat is exactly what " + v1name + " looks like.\u201d" },
-        { label: "Reinforce", text: "Say out loud: \u201cThis is the standard. This is who we are.\u201d" },
-      ] },
-      { title: "Anti-Value", tag: "Week 2 · Accountability", prompt: wk(1), substeps: [
-        { label: "Identify", text: "Describe a behavior where a value was NOT followed (no names if it's ongoing)." },
-        { label: "Name It", text: "State which value was missed and what it looked like." },
-        { label: "Reset", text: "Describe exactly what should have happened instead." },
-        { label: "Close", text: "Restate the expectation: \u201cGoing forward, here is what we need.\u201d" },
-      ] },
-    ] }),
-    pageNo: counter, pageTotal: PT16,
-  }));
-  counter += 1;
-  push(P.lightContentPage({
-    brand: b, docTitle: DOC, eyebrow: "03 · Weekly System · 4-Week Rotation", title: "Weeks Three and Four.",
-    inner: P.numberedStageList({ brand: b, startAt: 3, items: [
-      { title: "Under Pressure", tag: "Week 3 · Scenario Training", prompt: wk(2), substeps: [
-        { label: "Present", text: "Give a real scenario from a recent job or customer call." },
-        { label: "Ask", text: "\u201cWhat does this value look like here? What does the A-Player do?\u201d" },
-        { label: "Discuss", text: "Let the team respond — build the answer together." },
-        { label: "Lock In", text: "Agree on the standard response: \u201cWhen this happens, we do this.\u201d" },
-      ] },
-      { title: "Raise the Bar", tag: "Week 4 · A-Player Definition", prompt: wk(3), substeps: [
-        { label: "Pick", text: "Choose one value for the week." },
-        { label: "Define", text: "Walk through A-Player, Meets Standard, and Unacceptable behavior." },
-        { label: "Ask", text: "\u201cWhere are we as a team right now? Where do we want to be?\u201d" },
-        { label: "Commit", text: "Set one specific behavior to improve before next month." },
-      ] },
-    ] }),
-    pageNo: counter, pageTotal: PT16,
-  }));
-  counter += 1;
+  const TIER = [
+    ["ex", "star", "Excellence", "The standard"],
+    ["me", "minus", "Mediocrity", "What we don't tolerate"],
+    ["an", "x", "Anti-value", "Non-negotiable"],
+  ];
 
-  // ── 04 · SCORECARD SYSTEM — Rate Culture, Not Just Output (5/3/1 ONLY) ──
-  push(P.lightContentPage({
-    brand: b, docTitle: DOC, eyebrow: "04 · Scorecard System", title: "Rate Culture, Not Just Output.",
-    intro: "Use this scorecard in mentor meetings. It creates a shared language for evaluating culture alongside performance metrics.",
-    inner:
-      `<div style="font-size:11px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--text-faint); margin:0 0 12px;">The Rating Scale</div>`
-      + P.metricTable({ brand: b,
-          columns: ["Rating", "Level", "What It Means"],
-          colWidths: ["80px", "150px", "auto"],
-          rows: [
-            ["5", "A-Player", "Consistently exceeds the standard. Others learn from this person. Elevates the team."],
-            ["3", "Meets Standard", "Reliably performs to expectation. Solid contributor. Room to grow."],
-            ["1", "Below Standard", "Behavior does not reflect the value. Requires coaching, reset, or escalation."],
-          ] })
-      + `<p style="margin:14px 0 26px; font-size:13px; line-height:1.6; color:var(--text-body); max-width:700px;"><strong style="color:var(--text-strong);">No 2s or 4s.</strong> A rating forces a clear position — no hiding in the middle.</p>`
-      + `<div style="font-size:11px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--text-faint); margin:0 0 12px;">The Scorecard</div>`
-      + P.metricTable({ brand: b,
-          columns: ["Core Value", "Self", "Manager", "Coaching Focus"],
-          colWidths: ["auto", "88px", "100px", "175px"],
-          rows: vals.length
-            ? vals.map((v) => [ (v && v.name) || "Core Value", "5 / 3 / 1", "5 / 3 / 1", "" ])
-            : [["Core Value", "5 / 3 / 1", "5 / 3 / 1", ""]] })
-      + P.navyCallout({ brand: b, eyebrow: "How to Use in Mentor Meetings",
-          headline: "Complete it independently. Compare openly.",
-          body: "Both manager and team member complete the scorecard independently before the meeting. Compare openly — the gaps reveal the most important conversations. Focus on one value for improvement per quarter, set one concrete behavior change, and revisit next session." }),
-    pageNo: counter, pageTotal: PT16,
-  }));
-  counter += 1;
+  const coverLogo = logo
+    ? logoTag(logo, 150)
+    : '<div style="font-size:42px;font-weight:700;color:var(--deep)">' + esc(NAME) + "</div>";
+  add('<div class="cv-top">' + coverLogo + '</div><i class="cv-bar"></i>'
+    + '<div class="cv">' + ridge(380) + rings() + '<div class="cv-in">'
+    + '<div class="eb d">Core values</div>'
+    + "<h1>Culture<br>Codified</h1><i class=\"rule w\"></i>"
+    + '<p class="cv-sub">A manager\'s playbook for living our core values.</p>'
+    + (tagline ? '<p class="cv-q">“' + esc(tagline) + "”</p>" : "")
+    + '</div><div class="cv-ft"><span>' + esc(NAME)
+    + "<br><small>Internal leadership document · Confidential</small></span>"
+    + (rac ? '<span class="pw">Powered by<img src="' + RAC_DARK + '"></span>' : "<span></span>")
+    + "</div></div>", "raw", null, "", false, "cover");
 
-  // ── 05 · COACHING & ACCOUNTABILITY — Coach the Behavior, Not the Person ──
-  push(P.lightContentPage({
-    brand: b, docTitle: DOC, eyebrow: "05 · Coaching & Accountability", title: "Coach the Behavior, Not the Person.",
-    intro: "Tie every coaching conversation to a value, not to a personality. You're not saying \u201cyou're a problem.\u201d You're saying \u201cthis behavior doesn't match who we are.\u201d",
-    inner:
-      `<div style="font-size:11px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--text-faint); margin:0 0 14px;">1-on-1 Values Check-In Questions</div>`
-      + P.leadInBullets({ brand: b, items: [
-          { lead: "Opening.", body: "\u201cWhich value did you live well this week? Walk me through it.\u201d" },
-          { lead: "Growth.", body: "\u201cWhere did you fall short of our values? What would you do differently?\u201d" },
-          { lead: "Peer.", body: "\u201cWho on the team is living our values at the highest level right now?\u201d" },
-          { lead: "Raise.", body: "\u201cWhat's one thing in the next 30 days to raise your game on a value?\u201d" },
-        ] })
-      + `<div style="font-size:11px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--text-faint); margin:22px 0 12px;">Coaching Script Examples</div>`
-      + (Array.isArray(cult.coachingScripts) && cult.coachingScripts.length
-          ? P.coachingScriptCards({ brand: b, items: cult.coachingScripts })
-          : `<div style="margin:0 0 24px; border-left:3px solid ${b.blue}; padding:10px 0 10px 16px;"><div style="font-size:12.5px; line-height:1.6; color:var(--text-body); font-style:italic;">Use each value's own language. For ` + P.esc((vals[0] && vals[0].name) || "a value") + `: \u201cI want to talk about what happened on that job. Our standard is that we ` + P.esc(((vals[0] && vals[0].phrase) || "live this value").replace(/\.$/, "").toLowerCase()) + `. What I saw was [specific behavior]. That's not who we are. Going forward, I need [specific change]. Can I count on that?\u201d</div></div>`)
-      + `<div style="font-size:11px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--text-faint); margin:0 0 12px;">The Escalation Framework</div>`
-      + P.metricTable({ brand: b,
-          columns: ["Step", "Action", "What It Looks Like"],
-          colWidths: ["70px", "200px", "auto"],
-          rows: [
-            ["1st", "Coaching Conversation", "Private, direct. Name the value missed. Set the expectation. Document it."],
-            ["2nd", "Reset & Written Agreement", "Formal reset. Specific behavior change required. Timeline defined. Both sign off."],
-            ["3rd", "Role-Fit Discussion", "Is this person a fit for " + shortName + "? Involve leadership. Values violations are a disqualifier."],
-          ] }),
-    pageNo: counter, pageTotal: PT16,
-  }));
-  counter += 1;
+  add("@@FOUND@@");
 
-  // ── section-opener 06/09 Hiring for Core Values (dark) ──
-  push(P.sectionOpenerPage({
-    brand: b, docTitle: DOC, sectionTitle: "Hiring for Core Values",
-    sectionNum: 6, sectionTotal: 9,
-    headline: "Train Skills. Screen Character.",
-    subhead: "Never hire someone who fails the values screen.",
-    pageNo: counter, pageTotal: PT16,
-  }));
-  counter += 1;
+  const roles = [
+    ["footprints", "Model", "Live the values yourself, every day. People copy what you do before they believe what you say."],
+    ["megaphone", "Reinforce", "When you see a value lived, name it out loud. Say the value and say what they did."],
+    ["message-circle", "Coach", "When you see a miss, address it the same day. Be direct. Be kind. Be specific."],
+    ["shield-check", "Hold the line", "No result buys an exception. The standard is the same for your best producer and your newest hire."],
+  ];
+  add(head("01 · Your role", "You are the culture. Own it.", intro)
+    + '<div class="g2 grow">' + roles.map(([i, h, p]) =>
+      '<div class="card ico"><span class="ib">' + icon(i, 24) + "</span><h3>" + h + "</h3><p>" + p + "</p></div>").join("")
+    + "</div><blockquote>Your culture is not what is on the wall. It is the worst behavior you are willing to walk past.</blockquote>@@WHEN@@",
+    "cream", ["01", "Your role as a manager"]);
 
-  // ── 06 · HIRING FOR VALUES — one page, all values as stacked cards ──
-  push(P.lightContentPage({
-    brand: b, docTitle: DOC, eyebrow: "06 · Hiring for Core Values", title: "We Can Train Skills. We Cannot Train Character.",
-    intro: "Do not hire someone who does not align with our values — no matter how strong they look on paper. Use these questions and listen-fors in every interview.",
-    inner:
-      (vCount
-        ? P.multiHiringCards({ brand: b, values: vals })
-        : `<p style="margin:0; font-size:14px; color:var(--text-faint);">Your interview questions and listen-fors render here once your core values are captured.</p>`)
-      + `<p style="margin:8px 0 0; font-size:12px; line-height:1.55; color:var(--text-faint); max-width:700px;">The full interview system — funnel, scoring rubrics, and decision matrix — lives in the Hiring &amp; Talent Development Playbook.</p>`,
-    pageNo: counter, pageTotal: PT16,
-  }));
-  counter += 1;
+  const v0 = V[0];
+  const steps = [
+    ["Value", "What we stand for", v0.name],
+    ["Behaviors", "How we show up", v0.behaviors[0]],
+    ["Actions", "What we do", v0.actions[0]],
+    ["Decision lens", "What guides us", "“" + v0.lens + "”"],
+  ];
+  const tiers = [
+    ["ex", "You see it when nobody asked for it. Others learn by watching.", "“I already called them. It is handled.”", "Name it out loud. Promote from here."],
+    ["me", "Some days yes, some days no. The work gets done and the value gets skipped.", "“I was going to get to that.”", "Coach it the same day. Set one behavior to change."],
+    ["an", "The opposite of who we are. It costs us trust with a teammate or a customer.", "“Not my problem.”", "Stop and act now. Start the accountability steps."],
+  ];
+  add(head("02 · The framework", "Every value gets four layers and three lines.",
+    "A value nobody can see is a slogan. So each of ours is broken down until you can watch for it, coach to it, and decide by it.")
+    + '<div class="lab">Four layers: from belief to decision</div><div class="steps">'
+    + steps.map((s, i) => '<div class="step s' + i + '"><b class="no">' + (i + 1) + "</b><h3>" + s[0]
+      + "</h3><small>" + s[1] + "</small><p>" + esc(s[2]) + "</p></div>").join("")
+    + '</div><div class="lab">Three lines: the standard, the drift, and the violation</div><div class="g3 grow">'
+    + TIER.map((tier, i) => {
+      const t = tiers[i];
+      return '<div class="tier ' + tier[0] + '"><div class="th">' + icon(tier[1], 20, 2.6)
+        + "<div><b>" + tier[2] + "</b><small>" + tier[3] + "</small></div></div><div class=\"tb\">"
+        + '<div class="ml">What it means</div><p>' + esc(t[1]) + "</p>"
+        + '<div class="ml">What it sounds like</div><p class="snd">' + esc(t[2]) + "</p>"
+        + '<div class="ml">What you do</div><p><b>' + esc(t[3]) + "</b></p></div></div>";
+    }).join("")
+    + '</div><div class="call"><b>Mediocrity is where culture is lost.</b> Anti-values are loud and easy to spot. Drift is quiet. Most of your coaching will happen in the middle column, before it becomes the right one. The columns describe behavior. The grade on page @@GP@@ describes the pattern.</div>',
+    "cream", ["02", "How we read a value"]);
 
-  // ── 07 · PEOPLE DECISIONS — Values Are Hard Gates (5/3/1 tied gates) ──
-  push(P.lightContentPage({
-    brand: b, docTitle: DOC, eyebrow: "07 · People Decisions", title: "Values Are Hard Gates.",
-    intro: "Our values are not soft criteria. They are hard gates on every people decision we make. A promotion is a statement that this person represents " + shortName + " at a higher level. You cannot promote someone who does not demonstrate A-Player behavior in our values.",
-    inner:
-      `<div style="margin:0 0 26px; border-left:4px solid ${b.blue}; padding:4px 0 4px 18px;">`
-        + `<div style="font-size:20px; font-weight:700; line-height:1.3; color:var(--text-strong);">\u201cTechnical skill earns compensation. Character earns leadership.\u201d</div>`
-        + `<div style="font-size:12px; color:var(--text-faint); margin-top:6px;">The Rule</div>`
-      + `</div>`
-      + `<div style="font-size:11px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--text-faint); margin:0 0 12px;">The Gates</div>`
-      + P.metricTable({ brand: b,
-          columns: ["Decision", "Values Requirement"],
-          colWidths: ["255px", "auto"],
-          rows: [
-            ["Promote to Lead / Manager", "Must score 5 on at least " + (vCount >= 2 ? (vCount - 1) + " of " + vCount : "the") + " values in the last scorecard. No 1s."],
-            ["Retain after a performance issue", "Ongoing values violations = exit. Skill gaps are trainable; values misalignment is not."],
-            ["Extend probationary period", "Any score of 1 in the first 90 days triggers an automatic reset and review."],
-            ["Re-hire / bring back", "Previous values violations = disqualification, regardless of technical skill."],
-          ] }),
-    pageNo: counter, pageTotal: PT16,
-  }));
-  counter += 1;
+  function phead(a, b2, sub) {
+    const img = logoP ? '<img src="' + escAttr(logoP) + '" style="height:64px">' : "<div></div>";
+    return '<div class="po-h">' + img + "<div><h2>" + a + "<br><span>" + b2 + "</span></h2></div></div>"
+      + '<p class="po-s">' + esc(sub) + "</p>";
+  }
+  function pfoot(a, b2) {
+    return '<div class="po-m">' + a + " <span>" + b2 + '</span></div><div class="po-f"><span>' + esc(NAME) + "</span>"
+      + (rac ? '<span class="pw">Powered by<img src="' + RAC_DARK + '"></span>' : "<span></span>") + "</div>";
+  }
 
-  // ── 08 · FIELD EXECUTION — How the Values Become Daily Life (6 rows) ──
-  push(P.lightContentPage({
-    brand: b, docTitle: DOC, eyebrow: "08 · Field Execution", title: "How the Values Become Daily Life.",
-    intro: "Here is how the values become part of daily life — from the field to the office to every customer interaction.",
-    inner: P.leadInBullets({ brand: b, items: [
-      { lead: "In every vehicle.", body: "Keep the values one-pager in every service vehicle. Reference it when coaching in the field — it should feel as natural as checking the equipment list." },
-      { lead: "In onboarding.", body: "Every new hire completes a values orientation in week one. By the end of the week they can name all " + numberWord(vCount || 3) + " and give a real example of each." },
-      { lead: "In weekly huddles.", body: "Run the 4-week rotation (Section 03) every single week without exception. 5–10 minutes. Non-negotiable." },
-      { lead: "In daily conversation.", body: "Use the language. Call values out by name: \u201cThat's " + ((vals[0] && vals[0].name) || "our value") + ".\u201d \u201cThat's what " + ((vals[1] && vals[1].name) || (vals[0] && vals[0].name) || "our value") + " looks like.\u201d The more it's said, the more it's real." },
-      { lead: "In customer interactions.", body: "When someone goes above and beyond, name the value out loud: \u201cYou just lived " + ((vals[0] && vals[0].name) || "our value") + ".\u201d Make it visible and celebrated." },
-      { lead: "In performance reviews.", body: "The scorecard (Section 04) is a required part of every formal review. Behavior carries equal weight to output." },
-    ] }),
-    pageNo: counter, pageTotal: PT16,
-  }));
-  counter += 1;
+  const rowsA = V.map((v) => '<div class="c v">' + mark(v, ACR) + "<div><b>" + esc(v.name) + "</b><small>"
+    + esc(v.short) + '</small></div></div><div class="c">' + bl(v.behaviors) + '</div><div class="c">'
+    + bl(v.actions, "a") + '</div><div class="c l">“' + esc(v.lens) + "”</div>").join("");
+  add(phead("Our values.", "How we operate.", "These values guide our daily decisions and define what it is like to work here, buy here, and lead here.")
+    + '<div class="po a" style="grid-template-rows:auto repeat(' + V.length + ',1fr)">'
+    + '<div class="h h1">' + icon("mountain", 22) + "<div><b>Our values</b><small>What we stand for</small></div></div>"
+    + '<div class="h h2">' + icon("users", 22) + "<div><b>Our behaviors</b><small>How we show up</small></div></div>"
+    + '<div class="h h3">' + icon("check", 22, 2.6) + "<div><b>Our actions</b><small>What we do</small></div></div>"
+    + '<div class="h h4">' + icon("search", 22) + "<div><b>Our decision lens</b><small>What guides us</small></div></div>"
+    + rowsA + "</div>" + pfoot("Our values. Our commitment. Our culture.", "Live it every day."),
+    "poster", ["", "One-pager: how we operate"], "", false, "posterA");
 
-  // ── 09 · MANAGER EXPECTATIONS — Not HR's Job. Not the Owner's Job. Yours. (6) ──
-  push(P.lightContentPage({
-    brand: b, docTitle: DOC, eyebrow: "09 · Manager Expectations", title: "Not HR's Job. Not the Owner's Job. Yours.",
-    intro: "These are the minimum expectations for every person who leads a team at " + b.clientName + ".",
-    inner: P.numberedStageList({ brand: b, items: [
-      { title: "Run the weekly system", body: "Every week, no exceptions. Even short huddles count." },
-      { title: "Use the language daily", body: "Name the values in real conversations, not just meetings." },
-      { title: "Complete scorecards every quarter", body: "For every direct report. On time. With honest ratings." },
-      { title: "Coach in the moment", body: "Don't let behavior misses slide. Address them the same day where possible." },
-      { title: "Model the values yourself", body: "You cannot hold others to a standard you don't keep." },
-      { title: "Hire and fire by the values", body: "Never hire someone who fails the values screen. Never retain someone who consistently violates them." },
-      ...(cult.managerExpectationExtra ? [cult.managerExpectationExtra] : []),
-    ] })
-    + (cult.closingLine
-        ? `<div style="margin-top:24px; padding-top:18px; border-top:1px solid var(--border-subtle); font-size:13.5px; line-height:1.6; color:var(--text-body); font-weight:600; max-width:700px;">${P.esc(cult.closingLine)}</div>`
-        : ""),
-    pageNo: counter, pageTotal: PT16,
-  }));
-  counter += 1;
+  const rowsB = V.map((v) => '<div class="c v">' + mark(v, ACR) + "<div><b>" + esc(v.name) + "</b></div></div>"
+    + [["excellence", "ex"], ["mediocrity", "me"], ["anti", "an"]].map(([k, c]) =>
+      '<div class="c">' + bl(v[k].slice(0, 3), c) + "</div>").join("")).join("");
+  add(phead("The standard.", "How we show up. Every time.", "Our culture is not an accident. It is a standard, and everyone here can see where the lines are.")
+    + '<div class="po b" style="grid-template-rows:auto repeat(' + V.length + ',1fr)">'
+    + '<div class="h h1">' + icon("mountain", 22) + "<div><b>Core values</b><small>Who we are</small></div></div>"
+    + TIER.map(([k, ic, nm, sb]) => '<div class="h ' + k + '">' + icon(ic, 22, 2.6) + "<div><b>" + nm + "</b><small>" + sb + "</small></div></div>").join("")
+    + rowsB + "</div>" + pfoot("This is who we are.", "This is how we protect what matters."),
+    "poster", ["", "One-pager: the standard"], "", false, "posterB");
 
-  // ── section-opener 09/09 The Standard Is Set (dark) + optional acronym tiles ──
-  // Acronym tiles render ONLY when culture.acronym is explicitly set AND its
-  // length matches the value count (guard against near-words / mismatched
-  // acronyms). Non-acronym tenants (Summit) get the clean closer, no gap.
-  const acronym = cult.acronym && typeof cult.acronym === "string" ? cult.acronym.trim() : "";
-  const tilesOk = acronym && vCount && acronym.replace(/[^A-Za-z]/g, "").length === vCount;
-  const acronymExtra = tilesOk
-    ? P.letterTileRow({ brand: b, dark: true,
-        tiles: acronym.replace(/[^A-Za-z]/g, "").split("").map((letter, i) => ({
-          letter, name: (vals[i] && vals[i].name) || "",
-        })) })
-    : "";
-  push(P.sectionOpenerPage({
-    brand: b, docTitle: DOC, sectionTitle: "The Standard Is Set",
-    sectionNum: 9, sectionTotal: 9,
-    headline: "This Is Our Standard.",
-    subhead: (tilesOk ? acronym : (numberWord(vCount || 3).replace(/^\w/, (c) => c.toUpperCase()) + " values")) + ". One standard. Every seat, every day.",
-    extra: acronymExtra,
-    pageNo: counter, pageTotal: PT16,
-  }));
-  counter += 1;
+  V.forEach((v, i) => {
+    const ghost = ACR
+      ? '<span class="ghost">' + esc(v.letter) + "</span>"
+      : '<span class="ghost i">' + icon(v.icon, 250, 1) + "</span>";
+    add('<div class="vh">' + ridge(250, 0.12) + ghost
+      + '<div class="eb d">Core value ' + (i + 1) + " of " + V.length + "</div><h2>" + esc(v.name)
+      + "</h2><p>“" + esc(v.phrase) + "”</p></div>"
+      + '<div class="vb"><p class="lead">' + esc(v.meaning) + "</p>"
+      + '<div class="g2"><div class="card"><div class="ml">Behaviors: how we show up</div>' + bl(v.behaviors)
+      + '</div><div class="card"><div class="ml">Actions: what we do</div>' + bl(v.actions) + "</div></div>"
+      + '<div class="lens"><span>' + icon("search", 30, 2) + '</span><div><div class="ml">The decision lens</div><b>“'
+      + esc(v.lens) + "”</b></div></div>"
+      + '<div class="g3 grow">'
+      + TIER.map(([k, ic, nm, sb], ti) => {
+        const field = ["excellence", "mediocrity", "anti"][ti];
+        return '<div class="tier ' + k + '"><div class="th">' + icon(ic, 18, 2.6) + "<div><b>" + nm
+          + "</b><small>" + sb + "</small></div></div><div class=\"tb\">" + bl(v[field], k) + "</div></div>";
+      }).join("")
+      + '</div><div class="press"><div><div class="ml">Under pressure</div><p>' + esc(v.moment.situation)
+      + '</p></div><div><div class="ml g">What excellence does</div><p>' + esc(v.moment.response)
+      + "</p></div></div></div>",
+      "cream", i === 0 ? ["03", "The standard, value by value"] : null, "value", true, i === 0 ? "value1" : null);
+  });
 
-  // ── back cover: CTA + brand lockup (no counter) ──
-  push(P.closingCtaPage({
-    brand: b, docTitle: DOC,
-    eyebrow: "People Are the Product",
-    headline: "The Standard Is Set. Now Go Live It.",
-    body: "This is how " + b.clientName + " builds a team most companies only talk about. Lead the values. Coach the values. Recognize the values — every week.",
-    ctaLabel: "Open Your Leadership Tools", ctaUrl: url,
-    pageNo: counter, pageTotal: PT16,
-  }));
+  add(ridge(400, 0.13) + rings() + '<div class="dk"><div class="eb d">04 · The decision lens</div>'
+    + "<h2>Hold every hard call up to the light.</h2><i class=\"rule w\"></i>"
+    + '<p class="lead">You will not have this playbook open when the hard call comes. You will have ' + NW
+    + " questions. Ask them in order. If an answer makes you hesitate, that is the value you are about to break.</p>"
+    + '<div class="ql">' + V.map((v) => "<div>" + mark(v, ACR, "o") + "<div><small>" + esc(v.name)
+      + "</small><b>“" + esc(v.lens) + "”</b></div></div>").join("")
+    + '</div><div class="g4">'
+    + [["Stop", "Name the decision in one sentence."],
+      ["Ask", "Run every question. Do not skip the one you don't like."],
+      ["Decide", "Choose the answer you would defend in front of the whole team."],
+      ["Say why", "Name the value when you explain it. That is how people learn it."]]
+      .map((pair, i) => '<div><b class="no">' + (i + 1) + "</b><h3>" + pair[0] + "</h3><p>" + pair[1] + "</p></div>").join("")
+    + "</div></div>",
+    "navy", ["04", "The decision lens"]);
 
-  return `<!doctype html><html><head><meta charset="utf-8"><style>
-    ${T.ARIMO_FONT_FACE}
-    :root{ ${E.DS_TOKENS} }
-    *{ margin:0; padding:0; box-sizing:border-box; }
-    body{ font-family:${T.DELIVERABLE_FONT_STACK}; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
-    .page{ page-break-after:always; break-after:page; }
-    .page:last-child{ page-break-after:auto; break-after:auto; }
-    @page{ size:816px 1056px; margin:0; }
-  </style></head><body>${pages.join("")}</body></html>`;
+  const decision = (cult.decision && typeof cult.decision === "object") ? cult.decision : {};
+  const situation = firstText(decision.situation,
+    "Fictional sample. A customer reports a problem with work already delivered. More of the same batch is still waiting to go out. You are the manager who picks up the phone.");
+  const answers = Array.isArray(decision.answers) && decision.answers.length === V.length
+    ? decision.answers
+    : V.map((v) => firstText(v.excellence[0], v.actions[0], "Do the excellent thing for this value."));
+  const call = firstText(decision.call, "Stop the rest of the batch until the cause is known. Take care of the customer first, then send the work out right.");
+  const tensions = Array.isArray(cult.tensions) && cult.tensions.length
+    ? cult.tensions.slice(0, 3)
+    : [
+      [V[0].name + " and " + (V[1] ? V[1].name : V[0].name), "When a promise and the standard pull apart, keep the standard, then own the call to the customer."],
+      [(V[2] ? V[2].name : V[0].name) + " and " + (V[3] ? V[3].name : (V[1] ? V[1].name : V[0].name)), "Being right about the miss does not excuse being hard on the person. Hold the standard and help fix it."],
+      [(V[V.length - 1].name) + " and " + (V[2] ? V[2].name : V[0].name), "A new idea is welcome. Test it small before it touches the process."],
+    ];
+  add(head("04 · The decision lens", "One call. " + NW.charAt(0).toUpperCase() + NW.slice(1) + " lenses.", situation)
+    + '<div class="tbl d1 grow">' + V.map((v, i) => '<div class="r">' + mark(v, ACR)
+      + '<div class="q"><b>' + esc(v.name) + "</b><small>" + esc(v.lens) + "</small></div><p>"
+      + esc(answers[i]) + "</p></div>").join("")
+    + '</div><div class="call dkc"><div class="ml">The call</div>' + esc(call) + "</div>"
+    + '<div class="lab">When two values pull against each other</div><div class="g3">'
+    + tensions.map((pair) => '<div class="card top"><h3>' + esc(pair[0]) + "</h3><p>" + esc(pair[1]) + "</p></div>").join("")
+    + "</div>",
+    "cream", null, "", true, "call");
+
+  const scenario = firstText(cult.scenario_prompt,
+    "“Something feels off, and it is late in the day. What does " + V[0].name + " look like here? Who do we tell?”");
+  const weeks = [
+    ["ex", "award", "Caught in the act", "Recognition",
+      ["<b>Name</b> someone who lived a value this week.", "<b>Describe</b> what they did, where, and why it mattered.",
+        "<b>Connect</b> it to the value by name.", "<b>Reinforce</b> it: “This is the standard.”"],
+      "“This week [name] showed up in a real way. Here is what they did, and here is the value it shows.”"],
+    ["an", "flag", "Anti-value", "Accountability",
+      ["<b>Identify</b> a behavior that missed. No names.", "<b>Name</b> the value it broke.",
+        "<b>Reset</b> by saying what should have happened.", "<b>Close</b> with the expectation from here."],
+      "“We did not live up to [value] this week. Here is what happened, and here is what we do from now on.”"],
+    ["me", "life-buoy", "Under pressure", "Scenario practice",
+      ["<b>Present</b> a real situation from this month.", "<b>Ask</b> the decision lens question out loud.",
+        "<b>Discuss</b> it. Let the team build the answer.", "<b>Lock in</b> the response: “When this happens, we do this.”"],
+      scenario],
+    ["dp", "mountain", "Raise the bar", "Excellence defined",
+      ["<b>Pick</b> the focus value for the month.", "<b>Read</b> all three columns together.",
+        "<b>Ask</b> where the team is today. Be honest.", "<b>Commit</b> to one behavior before next month."],
+      "“This month is about [value]. Which column are we in right now? What moves us left?”"],
+  ];
+  add(head("05 · The weekly rhythm", "Four formats. Ten minutes a week.",
+    "Run one format a week in your " + huddle + ". Repeat it every month. Consistency beats a great speech.")
+    + '<div class="g2 grow wk">' + weeks.map((w, i) =>
+      '<div class="card w ' + w[0] + '"><div class="wh"><span class="ib">' + icon(w[1], 22)
+      + "</span><div><small>Week " + (i + 1) + " · " + w[3] + "</small><h3>" + w[2] + "</h3></div></div>"
+      + '<ul class="bl">' + w[4].map((x) => "<li>" + x + "</li>").join("") + "</ul>"
+      + '<p class="say">' + esc(w[5]) + "</p></div>").join("")
+    + '</div><div class="call"><b>Hang the culture calendar where you meet.</b> It gives you the focus value for each month and the format for each week. A fifth Monday belongs to the team. Let someone new pick the value and run it.</div>',
+    "cream", ["05", "The weekly rhythm"]);
+
+  const BANDS = [
+    ["b1", "9 to 10", "Culture carrier", "Excellence on every value, and you can name someone they made better.", "Elite", "Hits every number and " + RONE + ". Owns the outcome with no follow-up."],
+    ["b2", "7 to 8.5", "Strong fit", "Excellence on every value.", "Strong", "Hits the numbers most weeks. " + RCAP + " finish on time."],
+    ["b3", "5.5 to 6.5", "Above the line", "One value in Mediocrity. The rest in Excellence.", "Solid", "Hits more than they miss. Needs some follow-up."],
+    ["b4", "3.5 to 5", "Below the line", "Two or more in Mediocrity, or any Anti-value not yet reset.", "Inconsistent", "Misses as often as they hit. Needs regular follow-up."],
+    ["b5", "1 to 3", "Against the values", "Anti-value on more than one value, or the same one again.", "Off track", "Misses most weeks. Needs constant follow-up."],
+  ];
+  const LINE = '<div class="tl"><span>The line: 5.5</span></div>';
+  add(head("06 · The Culture grade", "Mark the behavior. Then grade the pattern.",
+    "Do this every quarter for every direct report, before your mentoring meeting. The marks come first, so the grade has to be earned with evidence.")
+    + '<div class="lab">Step one: mark each value</div><div class="mk">'
+    + TIER.map((tier, i) => '<div class="' + tier[0] + '">' + icon(tier[1], 22, 2.6) + "<div><b>" + tier[2]
+      + "</b><small>" + ["This is their normal.", "Some days yes, some days no.", "They worked against the value."][i]
+      + "</small></div></div>").join("")
+    + '</div><div class="lab">Step two: turn the marks into one grade, 1 to 10</div><div class="bt grow">'
+    + BANDS.map((row) => '<div class="' + row[0] + '"><em>' + row[1] + "</em><b>" + esc(row[2]) + "</b><p>"
+      + esc(row[3]) + "</p></div>" + (row[0] === "b3" ? LINE : "")).join("")
+    + '</div><div class="g3 rl"><div class="card top"><h3>No evidence, no grade</h3><p>Write what you saw next to every mark. Use half points.</p></div>'
+    + '<div class="card top"><h3>One Anti-value caps it at 5</h3><p>It stays there until the behavior is reset. Results do not lift the cap.</p></div>'
+    + '<div class="card top"><h3>A 10 is the summit</h3><p>We climb toward it. Nobody lives there. Nines are rare.</p></div></div>'
+    + '<div class="lab">Step three: have the conversation</div><div class="fv">'
+    + [["Grade apart", "You both fill it out before you meet."],
+      ["Compare", "The gaps are the real conversation."],
+      ["Pick one value", "And one behavior. Not all " + NW + "."],
+      ["Sign it", "Read it out loud at the next one."]]
+      .map((pair, i) => '<div><b class="no">' + (i + 1) + "</b><h3>" + pair[0] + "</h3><p>" + pair[1] + "</p></div>").join("")
+    + "</div>",
+    "cream", ["06", "The Culture grade"], "", true, "grade");
+
+  const circ = '<span class="cc">' + ["star", "minus", "x"].map((x) => "<i>" + icon(x, 14, 2.4) + "</i>").join("") + "</span>";
+  add('<header class="ph sm"><div class="eb">' + esc(SHORT) + " · Culture grade</div><h2>Quarterly Culture grade</h2><i class=\"rule\"></i></header>"
+    + '<div class="flds"><span>Team member</span><span>Role</span><span>Manager</span><span>Quarter / date</span></div>'
+    + '<div class="sc grow"><div class="sh"><span>Core value</span><span>Self</span><span>Manager</span><span>What I saw (evidence)</span></div>'
+    + V.map((v) => '<div class="sr"><span class="sv">' + mark(v, ACR) + "<span><b>" + esc(v.name)
+      + "</b><small>" + esc(v.lens) + "</small></span></span>" + circ + circ
+      + '<span class="ln"><i></i><i></i><i></i></span></div>').join("")
+    + '</div><div class="gg"><div><b>Culture grade</b><small>1 to 10. Half points. Any Anti-value caps it at 5.</small></div>'
+    + "<span>Self<u></u>/ 10</span><span>Manager<u></u>/ 10</span></div>"
+    + '<div class="lg"><span>' + icon("star", 14, 2.4) + "Excellence</span><span>" + icon("minus", 14, 2.4)
+    + "Mediocrity</span><span>" + icon("x", 14, 2.4) + "Anti-value</span><span>Bands are on page @@GP@@</span></div>"
+    + '<div class="g2 nx"><div class="card"><div class="ml">Culture focus: one value, one behavior</div><span class="wl"></span><span class="wl"></span></div>'
+    + '<div class="card"><div class="ml">What I need from my manager</div><span class="wl"></span><span class="wl"></span></div></div>'
+    + '<div class="flds two"><span>Team member signature</span><span>Manager signature</span></div>',
+    "cream", null, "", true, "score");
+
+  function done(m) {
+    return '<span class="cc">' + [["star", "ex", "E"], ["minus", "me", "M"], ["x", "an", "A"]].map(([x, k, n_]) =>
+      '<i class="' + (m === n_ ? "on " + k : "") + '">' + icon(x, 14, 2.4) + "</i>").join("") + "</span>";
+  }
+  const sampleMarks = V.map((v, i) => {
+    const mid = i === Math.min(3, V.length - 1);
+    const selfM = i === V.length - 1 ? "M" : "E";
+    const mgrM = mid ? "M" : "E";
+    const evidence = mid
+      ? "Flags the issue in a note and walks on. Two teammates said they found out later."
+      : firstText(v.excellence[0], "Lived the standard in a specific moment this quarter.");
+    return [selfM, mgrM, evidence];
+  });
+  add('<header class="ph sm"><div class="eb">Worked example · a completed grade</div><h2>What a finished grade looks like.</h2><i class="rule"></i>'
+    + '<p class="lead">Fictional sample example. These names and grades are not real employee ratings. Both people fill it out before they meet. Notice the places they do not agree. That is where the meeting gets good.</p></header>'
+    + '<div class="flds fl"><span><b>Alex Rivera</b>Team member</span><span><b>Quality check</b>Role</span><span><b>Sam Okonkwo</b>Manager</span><span><b>Quarter two</b>Quarter</span></div>'
+    + '<div class="sc exs grow"><div class="sh"><span>Core value</span><span>Self</span><span>Manager</span><span>What I saw (evidence)</span></div>'
+    + V.map((v, i) => '<div class="sr"><span class="sv">' + mark(v, ACR) + "<span><b>" + esc(v.name)
+      + "</b></span></span>" + done(sampleMarks[i][0]) + done(sampleMarks[i][1])
+      + '<p class="ev">' + esc(sampleMarks[i][2]) + "</p></div>").join("")
+    + '</div><div class="gg"><div><b>Culture grade</b><small>One value in Mediocrity, the rest in Excellence. That is the 5.5 to 6.5 band.</small></div>'
+    + "<span>Self<u>6.5</u>/ 10</span><span>Manager<u>6.5</u>/ 10</span></div>"
+    + '<div class="g2 nx"><div class="card"><div class="ml">Culture focus: one value, one behavior</div><p>Walk every issue to the person and show it in person, before it goes on the board.</p></div>'
+    + '<div class="card"><div class="ml">What I need from my manager</div><p>“Tell me sooner when a teammate is frustrated with me. I did not know.”</p></div></div>'
+    + '<div class="call dkc"><div class="ml">Where the conversation starts</div>Same grade, different reasons. Alex thought the gap was new ideas. Sam sees a teamwork habit Alex could not see.</div>',
+    "cream", null, "", true, "exgrade");
+
+  const ZONE = [
+    ["A", "9 or higher on both", "Keep them challenged. Give them someone to develop."],
+    ["A potential", "5.5 or higher on both", "Name the one thing between them and an A. Coach it."],
+    ["B", "Culture above, Productivity below", "Coach the skill. Check the seat. Worth your time."],
+    ["B/C", "Productivity above, Culture below", "The one everyone is watching you handle. Reset it fast, or part ways."],
+    ["C", "Below on both", "A direct conversation and a short written plan. Now."],
+  ];
+  const talent = '<div class="ta2 grow"><div class="r hd"><span>Grade</span><span>Culture<small>From value marks</small></span><span>Productivity<small>From scoreboard and '
+    + RMANY + "</small></span></div>"
+    + BANDS.map((row) => '<div class="r ' + row[0] + '"><em>' + row[1] + "</em><div><b>" + esc(row[2])
+      + "</b><p>" + esc(row[3]) + "</p></div><div><b>" + esc(row[4]) + "</b><p>" + esc(row[5])
+      + "</p></div></div>" + (row[0] === "b3" ? LINE : "")).join("")
+    + '</div><div class="pl">' + chart() + '<div class="zn">'
+    + ZONE.map((z) => "<div><b>" + z[0] + "</b><p><strong>" + z[1] + ".</strong> " + z[2] + "</p></div>").join("")
+    + '</div></div><div class="g2 kq"><div class="call"><div class="ml">Culture check</div><b>Would we enthusiastically hire this person again?</b></div>'
+    + '<div class="call"><div class="ml">Productivity check</div><b>Can we trust this person to own and deliver results without follow-up?</b></div></div>';
+  add(head("06 · " + assess, "Two grades. One clear picture.",
+    "Culture is half of the story. Put it next to Productivity, plot the person, and you know what to do next.") + talent,
+    "cream", ["", "The " + assess], "tal", true, "talent");
+
+  const people = [
+    { ini: "AC", name: "Avery C.", role: "Team lead", cult: 9.5, prod: 9, zone: "A", doit: "Give them the second line to build. Pick who they develop." },
+    { ini: "JR", name: "Jordan R.", role: "Shift lead", cult: 8, prod: 7.5, zone: "A potential", doit: "One gap: planning ahead. Pair with Avery this quarter." },
+    { ini: "AR", name: "Alex R.", role: "Quality check", cult: 6.5, prod: 8.5, zone: "A potential", doit: "Coach the missed value. Issues delivered in person." },
+    { ini: "LT", name: "Luis T.", role: "Customer care", cult: 9, prod: 4.5, zone: "B", doit: "Customers trust them. Train on the system. Check the seat in 60 days." },
+    { ini: "BK", name: "Blake K.", role: "Sales", cult: 3.5, prod: 9.5, zone: "B/C", doit: "Top numbers. Blames the team in front of customers. Written reset this week." },
+    { ini: "KS", name: "Kai S.", role: "Purchasing", cult: 4, prod: 3.5, zone: "C", doit: "Direct talk and a short written plan. Decide in 30 days." },
+  ];
+  add('<header class="ph sm"><div class="eb">Worked example · a leadership team conversation</div><h2>Six people. One picture. Clear next steps.</h2><i class="rule"></i>'
+    + '<p class="lead">Fictional sample example. These names and grades are not real employee ratings. The leadership team plots every direct report once a quarter.</p></header>'
+    + '<div class="bigch">' + chart(people.map((p) => [p.ini, p.prod, p.cult])) + "</div>"
+    + '<div class="tm grow"><div class="hd"><span></span><span>Team member</span><span>Culture</span><span>Productivity</span><span>Lands in</span><span>What the leader does next</span></div>'
+    + people.map((p) => "<div><em>" + p.ini + "</em><span><b>" + esc(p.name) + "</b><small>" + esc(p.role)
+      + "</small></span><strong>" + p.cult + "</strong><strong>" + p.prod + "</strong><b>" + p.zone
+      + "</b><p>" + esc(p.doit) + "</p></div>").join("")
+    + '</div><div class="call"><b>Everyone in the room already knew about Blake.</b> The picture is what finally gets the conversation on the calendar.</div>',
+    "cream", null, "", true, "exteam");
+
+  add(head("07 · Coaching and accountability", "Coach the behavior. Point to the value.",
+    "You are not saying “you are a problem.” You are saying “this does not match who we are.” That difference is what lets a person hear you.")
+    + '<div class="lab">The coaching conversation in four moves</div><div class="g2 mvs">'
+    + [["Name what you saw", "A fact, not a label. “The report was not filed” lands. “You are careless” does not."],
+      ["Name the value", "Say which value it missed. This is about who we agreed to be."],
+      ["Set the expectation", "Say exactly what happens next time, and by when."],
+      ["Ask for the commitment", "“Can I count on that?” Then stop talking and wait for the answer."]]
+      .map((pair, i) => '<div class="card mvc"><b class="no">' + (i + 1) + "</b><div><h3>" + pair[0]
+        + "</h3><p>" + pair[1] + "</p></div></div>").join("")
+    + '</div><div class="lab">Questions for the Culture Codified part of your weekly one-on-one</div><div class="tbl d2">'
+    + [["Opening", "“Which value did you live well this week? Walk me through it.”"],
+      ["Growth", "“Where did you fall short of one? What would you do differently?”"],
+      ["Peer", "“Who on the team is living our values at the highest level right now?”"],
+      ["Raise", "“What is one thing you will do in the next 30 days to move up on that value?”"]]
+      .map((pair) => '<div class="r"><b>' + pair[0] + "</b><p>" + pair[1] + "</p></div>").join("")
+    + '</div><div class="lab">When coaching is not enough</div><div class="esc grow">'
+    + [["First", "Coaching conversation", "Private and direct. Name the value. Set the expectation. Write down the date and what was said."],
+      ["Second", "Reset and written agreement", "A formal reset. One specific behavior, one timeline, both signatures."],
+      ["Third", "Role fit discussion", "Bring in leadership. Ask honestly whether this person fits " + SHORT + "."]]
+      .map((row, i) => '<div class="e' + i + '"><b>' + row[0] + "</b><h3>" + row[1] + "</h3><p>" + esc(row[2]) + "</p></div>").join("")
+    + '</div><p class="fine">An anti-value that touches safety, honesty, or harassment does not wait for step one. Take it to leadership the same day, and check with HR or legal counsel before any termination.</p>',
+    "cream", ["07", "Coaching and accountability"]);
+
+  add(head("07 · Coaching and accountability", "Words for the hard ones.", "Read these out loud once before you need them. Then say it your way.")
+    + '<div class="scr grow">' + V.map((v) => '<div class="card sx">' + mark(v, ACR)
+      + "<div><h3>When someone misses on " + esc(v.miss_name) + "</h3><p>“" + esc(v.script) + "”</p></div></div>").join("")
+    + "</div>");
+
+  add(head("08 · Hiring", "Hire the character. Train the skill.", "Ask these word for word. Mark each value on your own before the group talks.")
+    + '<div class="hr grow">' + V.map((v) => '<div class="hv"><div class="hl">' + mark(v, ACR) + "<b>" + esc(v.name) + "</b></div>"
+      + v.questions.slice(0, 2).map((q) => '<div class="hq"><b>“' + esc(q.q) + '”</b><p><i class="ok">Listen for</i> '
+        + esc(q.listen) + '</p><p><i class="no2">Watch for</i> ' + esc(q.watch) + "</p></div>").join("")
+      + "</div>").join("")
+    + '</div><div class="call"><b>One Anti-value ends the process.</b> No matter how good the resume is. Candidates get marks, not a grade. You have not seen a pattern yet.</div>',
+    "cream", ["08", "Hiring for core values"]);
+
+  const gates = [
+    ["medal", "Promote to lead or manager", "7 or higher on Culture and Productivity. No Anti-value in the last two quarters.", "A promotion tells everyone what we reward. Skill earns pay. Character earns leadership."],
+    ["rotate-ccw", "Keep after a performance issue", "Culture above the line gets training and time. Culture that stays below it leads to an exit.", "You can teach the work. You cannot teach someone to care about it."],
+    ["user-plus", "Clear the first 90 days", "Culture at 5.5 or higher. Any Anti-value triggers a reset and a review before day 90.", "What you accept in the first 90 days is what you will get for years."],
+    ["log-out", "Bring someone back", "Left on good terms, with Culture above the line on their last grade.", "Your current team remembers why they left. So should you."],
+  ];
+  add(head("09 · People decisions", "Values are gates, not tiebreakers.",
+    "Our values come first in every people decision at " + SHORT + ". If the gate is closed, the conversation stops there.")
+    + '<div class="gt grow">' + gates.map((g) => '<div class="card gx"><span class="ib">' + icon(g[0], 24)
+      + "</span><div><h3>" + g[1] + '</h3><p class="gr">' + esc(g[2]) + "</p><p>" + esc(g[3]) + "</p></div></div>").join("")
+    + '</div><div class="lab">The hardest call you will make</div><div class="hot2"><h3>High Productivity. Culture below the line.</h3>'
+    + "<p>Everyone is watching how you handle this one. Reset the behavior in writing, with a date. If it does not change, let them go.</p></div>"
+    + '<div class="flds two"><span>Person / role. Discussion prompt, filled in by a person</span><span>Human decision and date</span></div>'
+    + '<p class="fine">Check with HR or legal counsel before any termination. The grade supports the conversation. It does not replace your documentation.</p>',
+    "cream", ["09", "People decisions"]);
+
+  const field = Array.isArray(cult.field) && cult.field.length ? cult.field : [
+    ["wrench", "At every workstation", "Post both one-pagers where people work. Coach from them."],
+    ["user-check", "In onboarding", "By the end of week one, every new hire names all " + NW + " values and gives a real example of each."],
+    ["users", "In weekly huddles", "Run the format for the week. Ten minutes. No exceptions."],
+    ["message-circle", "On customer calls", "Run the decision lens before you transfer anyone."],
+    ["search", "In defect reviews", "Ask which value would have caught it sooner. Fix the process, not the person."],
+    ["clipboard-check", "In performance reviews", "The Culture grade goes in every formal review and carries the same weight as Productivity."],
+  ];
+  add(head("10 · Making it real", "A playbook in a binder is dead.", fieldLead)
+    + '<div class="tbl d3 grow">' + field.map((row) => '<div class="r"><span class="ib">' + icon(row[0], 20)
+      + "</span><b>" + esc(row[1]) + "</b><p>" + esc(row[2]) + "</p></div>").join("")
+    + '</div><div class="lab">Your first 90 days</div><div class="g3">'
+    + [["Days 1 to 30", "Launch it", ["Leaders grade themselves first.", "Walk the whole team through both one-pagers.", "Start week 1 of the rhythm."]],
+      ["Days 31 to 60", "Coach to it", ["Every manager uses one script from section 07.", "Add the values questions to every open role.", "Name a value in every " + huddle + "."]],
+      ["Days 61 to 90", "Grade it", ["First Culture grade for every direct report.", "Leaders compare notes and check for easy grading.", "Pick one value to raise as a team."]]]
+      .map((col) => '<div class="card top"><div class="ml">' + col[0] + "</div><h3>" + col[1] + "</h3>" + bl(col[2]) + "</div>").join("")
+    + "</div>",
+    "cream", ["10", "Making it real every day"]);
+
+  const exps = [
+    ["Run the weekly rhythm", "Every week. A short huddle still counts."],
+    ["Use the language daily", "Name the value in real conversations, not only in meetings."],
+    ["Grade every quarter", "Every direct report. On time. With evidence."],
+    ["Coach in the moment", "Same day whenever you can. A week later is a different conversation."],
+    ["Model it yourself", "You cannot hold anyone to a standard you do not keep."],
+    ["Hire and release by the values", "Never hire past a failed values screen. Never keep someone who keeps breaking them."],
+    ["Take it up, not sideways", "If it is above you, bring it to leadership. Do not vent to a peer."],
+  ];
+  add(head("11 · Manager commitment", "Seven things we expect from every leader.",
+    "Culture is not HR's job, and it is not the owner's job alone. It belongs to every person who leads a team at " + SHORT + ".")
+    + '<div class="xp grow">' + exps.map((row, i) => "<div><b>" + (i + 1) + "</b><div><h3>" + row[0]
+      + "</h3><p>" + row[1] + "</p></div></div>").join("")
+    + '</div><div class="pledge"><h3>My commitment</h3><p>I will live our values first and hold the line with care. I will have bad weeks. I will come back the next day and keep going.</p>'
+    + '<div class="flds two d"><span>Signature</span><span>Date</span></div></div>',
+    "cream", ["11", "Manager commitment"]);
+
+  const closeLogo = logoP
+    ? '<span class="plate"><img src="' + escAttr(logoP) + '"></span>'
+    : '<span class="plate" style="color:var(--deep);font-weight:700">' + esc(NAME) + "</span>";
+  add(ridge(400, 0.13) + rings() + '<div class="dk end"><div class="eb d">' + esc(NAME)
+    + '</div><h2 class="big">The standard<br>is set.</h2><i class="rule w"></i><p class="lead">' + esc(closing) + "</p>"
+    + '<div class="tiles" style="grid-template-columns:repeat(' + V.length + ',1fr)">'
+    + V.map((v) => "<div><span>" + (ACR ? esc(v.letter) : icon(v.icon, 54, 1.6)) + "</span><b>" + esc(v.name) + "</b></div>").join("")
+    + '</div><div class="sp"></div><div class="cv-ft">' + closeLogo
+    + (rac ? '<span class="pw">Powered by<img src="' + RAC_DARK + '"></span>' : "<span></span>")
+    + "</div></div>",
+    "navy", null, "", false, "close");
+
+  const pk = {};
+  pages.forEach((p, i) => { if (p.key) pk[p.key] = i + 1; });
+  const pg = {};
+  toc.forEach(([no, title, p]) => { pg[no || title] = p; });
+
+  const F = head(foundationKicker, "Why we exist and what we protect.")
+    + '<div class="fd"><div class="card pur"><div class="ml">Our purpose</div><p>' + esc(purpose)
+    + '</p></div><div class="card"><div class="ml">' + esc(missionLabel) + "</div><p>" + esc(mission) + "</p></div></div>"
+    + '<div class="vs" style="grid-template-columns:repeat(' + V.length + ',1fr)">'
+    + V.map((v) => "<div>" + mark(v, ACR) + "<b>" + esc(v.name) + "</b></div>").join("")
+    + '</div><p class="ctr">' + esc(valuesLine) + "</p>"
+    + '<div class="lab">Inside this playbook</div><div class="toc grow">'
+    + toc.map(([no, ti, p]) => '<div class="' + (no ? "" : "sub") + '"><b>' + esc(no || "") + "</b><span>"
+      + esc(ti) + "</span><i></i><em>" + p + "</em></div>").join("")
+    + "</div>";
+  pages[1].body = F;
+
+  const when = [
+    ["Every week", "Page " + pg["05"], "Run the format for the week."],
+    ["Before a hard conversation", "Page " + pg["07"], "Read the four moves and the script."],
+    ["Before an interview", "Page " + pg["08"], "Take the questions in with you."],
+    ["Every quarter", "Page " + pk.score, "Copy the grade sheet. Fill it out apart."],
+  ];
+  pages[2].body = pages[2].body.replace("@@WHEN@@",
+    '<div class="lab">When to open this playbook</div><div class="g4 wn">'
+    + when.map((row) => '<div class="card top"><h3>' + row[0] + "</h3><em>" + row[1] + "</em><p>" + row[2] + "</p></div>").join("")
+    + "</div>");
+
+  const N = pages.length;
+  pages.forEach((p) => { p.body = p.body.replace(/@@GP@@/g, String(pk.grade)); });
+
+  function wrap(p, i) {
+    const mid = rac
+      ? "<span>Culture Codified · Powered by Ready Aim Climb</span>"
+      : "<span>Culture Codified</span>";
+    const ft = p.foot
+      ? "<footer><b>" + esc(NAME) + "</b>" + mid + "<b>" + String(i + 1).padStart(2, "0") + " / " + String(N).padStart(2, "0") + "</b></footer>"
+      : "";
+    const title = (p.body.match(/<h2[^>]*>([\s\S]*?)<\/h2>/) || [])[1] || "Culture Codified";
+    return "<!-- Page " + (i + 1) + ": " + title.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() + " -->"
+      + '<section class="page ' + p.tone + " " + p.cls + '"><div class="in">' + p.body + "</div>" + ft + "</section>";
+  }
+
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>' + esc(NAME)
+    + " · Culture Codified</title><style>" + css + '</style></head><body class="n' + bodyN + (lgd ? " lgd" : "") + '">'
+    + pages.map(wrap).join("") + "</body></html>";
 }
 
 module.exports = { buildCultureHTML };
