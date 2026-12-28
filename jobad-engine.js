@@ -1,326 +1,196 @@
-// ════════════════════════════════════════════════════════════════════════
-//  TRUESEAT — Job Ad PDF engine (PAGINATED)
-//  Renders the "Perfect Job Ad" framework as a branded PDF in the suite's
-//  design standard: debrief/roadmap cover treatment (rings, glow, wordmark
-//  fallback, meta strip), cream interior pages with accent-bar cards, a navy
-//  pay callout, and a dark CTA close. Like the roadmap engine it PAGINATES —
-//  each section's blocks are measured and packed; when the next block would
-//  overflow, the section continues on a fresh page. No overflow, ever.
-//
-//  Input shape (from JobAd.jsx buildJobAd()):
-//    { role, source, sections: { why, values, candidate, role, cta } }
-//    why       { headline, body }
-//    values    { intro, values: [{ name, line }] }
-//    candidate { summary, youThrive: [] }
-//    role      { responsibilities: [], expectations: [], payRange, benefits: [], growthPath }
-//    cta       { cta }
-//  Plus ctx { role, company, location, type, applyUrl } + brand + logoDark.
-// ════════════════════════════════════════════════════════════════════════
-const E = require("./debrief-engine.js");
-const { esc, DS_TOKENS, titleBlock } = E;
+// Job Ad PDF, 2027 Claude Design layout. One or two US Letter portrait pages.
+// Model-free. Live seat data fills the pages. Renders all 9 sections in order,
+// including notFor, the optional screening question, and the EEO line.
 
-// ── geometry budget (px), mirroring roadmap-engine ──
-const PAGE_H = 1056, CONTENT_TOP = 56, FOOTER_RESERVE = 80;
-const USABLE = (PAGE_H - FOOTER_RESERVE) - CONTENT_TOP;
-const TITLE_H = 128, TITLE_CONT_H = 104, BLOCK_GAP = 14;
+const fs = require("fs");
+const path = require("path");
+const { readJobAd, DEFAULT_EEO } = require("./lib/jobad-read.js");
+const { esc, themeCss } = require("./lib/seat-tools-safe.js");
 
-function estLines(text, perLine) { return Math.max(1, Math.ceil(String(text || "").length / perLine)); }
+const ROOT = path.join(__dirname, "seat-tools");
+const TOKENS = fs.readFileSync(path.join(ROOT, "css", "tokens.css"), "utf8");
 
-const ACCENT = "var(--cd-accent)", NAVY = "var(--cd-navy)";
-const GOOD = "#2F7D54";
-
-// ── footer / light page chrome ──
-function jaFooter(brand, pageNo) {
-  return `<div style="position:absolute; left:64px; right:64px; bottom:30px; display:flex; justify-content:space-between; align-items:center; border-top:1px solid var(--border-subtle); padding-top:12px; font-size:10px; font-weight:600; letter-spacing:0.1em; text-transform:uppercase; color:var(--text-faint);"><span>${esc(brand.clientName)} · We're Hiring</span><span>${String(pageNo).padStart(2, "0")}</span></div>`;
-}
-function jaLightPage(inner, brand, pageNo) {
-  return `<section class="page" style="width:816px; height:1056px; position:relative; overflow:hidden; box-sizing:border-box; background:var(--rac-cream); color:var(--text-strong);">
-    <div style="position:absolute; inset:0; padding:60px 64px;">${inner}</div>
-    ${jaFooter(brand, pageNo)}
-  </section>`;
+function b64File(file, mime) {
+  return "data:" + mime + ";base64," + fs.readFileSync(file).toString("base64");
 }
 
-// ── COVER (navy, debrief treatment + meta strip) ──
-function coverPage(ctx, brand, logoDark) {
-  const wordmark = logoDark
-    ? `<img src="${logoDark}" alt="${esc(brand.clientName)}" style="height:64px; width:auto;">`
-    : `<div style="font-weight:900; font-size:34px; letter-spacing:-0.01em; color:#fff;">${esc(brand.clientName)}</div>`;
-  const meta = (label, val, flex, pad) => val ? `<div style="flex:${flex}; padding:${pad};">
-    <div style="font-size:10px; font-weight:700; letter-spacing:0.12em; text-transform:uppercase; color:rgba(255,255,255,0.45); margin-bottom:9px;">${esc(label)}</div>
-    <div style="font-size:14.5px; line-height:1.5; color:rgba(255,255,255,0.92);">${esc(val)}</div>
-  </div>` : "";
-  const dividers = [ctx.location, ctx.type, ctx.payRange].filter(Boolean).length;
-  return `<section class="page" style="width:816px; height:1056px; position:relative; overflow:hidden; box-sizing:border-box; background:var(--cover-grad); color:#fff;">
-    <div style="position:absolute; top:-150px; right:-180px; width:540px; height:540px; border-radius:50%; background:radial-gradient(circle, transparent 0%, transparent 38%, rgba(255,255,255,0.045) 38.4%, transparent 39%, transparent 50%, rgba(255,255,255,0.045) 50.4%, transparent 51%, transparent 62%, rgba(255,255,255,0.045) 62.4%, transparent 63%, transparent 74%, rgba(255,255,255,0.045) 74.4%, transparent 75%); z-index:0;"></div>
-    <div style="position:absolute; left:0; right:0; bottom:0; height:320px; background:linear-gradient(180deg, transparent 0%, rgba(31,111,178,0.14) 100%); z-index:0;"></div>
-    <div style="position:absolute; inset:0; padding:64px; display:flex; flex-direction:column; z-index:1;">
-      <div style="display:flex; align-items:center; justify-content:space-between;">
-        <div style="display:flex; align-items:center; gap:18px;">
-          ${wordmark}
-          <div style="border-left:1px solid rgba(255,255,255,0.22); padding-left:18px; font-weight:700; font-size:9px; letter-spacing:0.24em; text-transform:uppercase; color:var(--cd-accent); line-height:1.7;">We're<br>Hiring</div>
-        </div>
-        <span style="font-size:11px; font-weight:700; letter-spacing:0.2em; text-transform:uppercase; color:rgba(255,255,255,0.5);">Now Open</span>
-      </div>
-      <div style="flex:1;"></div>
-      <span style="font-size:12px; font-weight:700; letter-spacing:0.16em; text-transform:uppercase; color:var(--cd-accent);">Now Hiring</span>
-      <h1 style="margin:14px 0 0; font-weight:900; font-size:68px; line-height:0.96; letter-spacing:-0.03em;">${esc(ctx.role || "Open Role")}</h1>
-      <div style="width:72px; height:4px; background:var(--cd-accent); margin:24px 0 20px;"></div>
-      <p style="margin:0; max-width:540px; font-size:18px; line-height:1.5; color:rgba(255,255,255,0.85);">${esc(ctx.hook || "Join a team that does it right the first time.")}</p>
-      <div style="flex:1;"></div>
-      ${dividers ? `<div style="display:flex; border-top:1px solid rgba(255,255,255,0.16); padding-top:20px;">
-        ${meta("Location", ctx.location, 1.4, "0 24px 0 0")}
-        ${ctx.location && (ctx.type || ctx.payRange) ? `<div style="width:1px; background:rgba(255,255,255,0.16);"></div>` : ""}
-        ${meta("Type", ctx.type, 1, "0 24px")}
-        ${ctx.type && ctx.payRange ? `<div style="width:1px; background:rgba(255,255,255,0.16);"></div>` : ""}
-        ${meta("Pay", ctx.payRange, 1, "0 0 0 24px")}
-      </div>` : ""}
-      <div style="margin-top:22px; font-size:11px; letter-spacing:0.04em; color:rgba(255,255,255,0.5);">Powered by Trueseat</div>
-    </div>
-  </section>`;
-}
+const FONT_CSS = [400, 700].map((w) => {
+  const file = path.join(ROOT, "fonts", "arimo-latin-" + w + "-normal.woff2");
+  return '@font-face{font-family:Arimo;font-weight:' + w + ";font-style:normal;src:url("
+    + b64File(file, "font/woff2") + ") format('woff2')}";
+}).join("");
 
-// ════════════════════════════════════════════════════════════════════════
-//  BLOCK BUILDERS — each returns { html, height }. The paginator packs these.
-// ════════════════════════════════════════════════════════════════════════
+const RAC_DARK = b64File(path.join(ROOT, "images", "rac-logo-on-dark.png"), "image/png");
 
-// generic prose paragraph block
-function proseBlock(text) {
-  if (!text) return null;
-  const lines = estLines(text, 78);
-  const height = lines * 24 + 8;
-  const html = `<p style="margin:0; font-size:14px; line-height:1.65; color:var(--text-body);">${esc(text)}</p>`;
-  return { html, height };
-}
+const STYLE = `
+@page{size:8.5in 11in;margin:0}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{font:14px/1.45 "Arimo","Helvetica Neue",Helvetica,Arial,sans-serif;color:var(--body);background:#e9e6e0}
+h1,h2,h3{color:var(--ink);letter-spacing:-.015em}
+.sheet{position:relative;display:flex;flex-direction:column;width:816px;height:1056px;margin:24px auto;padding:30px 36px 0;background:var(--paper);overflow:hidden;break-after:page;page-break-after:always}
+.sheet:last-child{break-after:auto;page-break-after:auto}
+.masthead{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:16px}
+.masthead__logo{height:78px;max-width:220px;object-fit:contain}
+.masthead__wordmark{display:flex;align-items:center;min-height:78px;max-width:240px;font-weight:700;font-size:22px;line-height:1.15;letter-spacing:-.02em;color:var(--ink)}
+.masthead__copy{text-align:right;flex:1}
+.eyebrow{font-size:11px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--brand-text)}
+.masthead h1{margin-top:6px;font-size:34px;line-height:1.02;letter-spacing:-.03em}
+.rule{display:block;width:56px;height:4px;margin:10px 0 0 auto;background:var(--brand-accent)}
+.facts{display:grid;grid-template-columns:repeat(4,1fr);border-block:1px solid var(--line);margin-bottom:16px}
+.facts>div{padding:10px 12px}
+.facts>div+div{border-left:1px solid var(--line)}
+.facts dt{display:block;font-size:10px;font-weight:700;letter-spacing:.11em;text-transform:uppercase;color:var(--muted);line-height:1.4}
+.facts dd{margin-top:3px;font-size:14px;font-weight:700;line-height:1.3;color:var(--ink)}
+.stack{display:flex;flex-direction:column;justify-content:space-between;gap:12px;flex:1;min-height:0;padding-bottom:14px}
+.block{background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow);padding:14px 16px}
+.block--hook{border-left:4px solid var(--brand-accent);background:#fff}
+.block--hook h2{font-size:22px;line-height:1.22;margin-bottom:8px}
+.block--hook p{font-size:14px;line-height:1.48}
+.block h2{font-size:16px;line-height:1.2;margin-bottom:10px}
+.kicker{display:block;font-size:10.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.lead{font-size:13.4px;line-height:1.45;margin-bottom:8px}
+.bullets{list-style:none;display:grid;gap:7px}
+.bullets li{position:relative;padding-left:16px;font-size:13.4px;line-height:1.38}
+.bullets li:before{content:"";position:absolute;left:0;top:6px;width:7px;height:7px;background:var(--brand-accent)}
+.two{grid-template-columns:1fr 1fr;column-gap:18px}
+.values{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.value{background:var(--off);border:1px solid var(--line);padding:12px 13px;min-height:78px}
+.value b{display:block;font-size:13.5px;color:var(--ink);margin-bottom:4px}
+.value p{font-size:12.6px;line-height:1.38;color:var(--body)}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.block--not{border-top:3px solid #2b3138;background:#f4f2ee}
+.block--fit{border-top:3px solid var(--good);background:var(--good-tint)}
+.block--fit .bullets li:before{background:var(--good)}
+.pay{display:grid;grid-template-columns:1.1fr 1fr;gap:16px;align-items:center;background:linear-gradient(180deg,var(--brand-deep),var(--brand-deeper));color:#fff;padding:18px 18px;border-left:5px solid var(--brand-accent)}
+.pay .kicker,.pay h2,.pay p,.pay li{color:#fff}
+.pay .kicker{color:var(--brand-accent-on-dark)}
+.pay h2{font-size:18px;margin:2px 0 8px}
+.pay .amount{font-size:28px;font-weight:700;letter-spacing:-.03em;line-height:1.1;margin:0 0 8px}
+.pay .bullets li:before{background:var(--brand-accent)}
+.pay .meta{font-size:13px;line-height:1.4;color:rgba(255,255,255,.86)}
+.apply{border-left:4px solid var(--brand-accent)}
+.apply p{font-size:15px;line-height:1.45;color:var(--ink);font-weight:700}
+.apply .url{margin-top:8px;font-size:12.5px;font-weight:400;color:var(--muted);word-break:break-all}
+.callout{background:var(--open-tint);border:1px solid var(--line);border-left:4px solid var(--brand-accent);padding:14px 16px}
+.callout .kicker{color:var(--brand-text)}
+.callout p{font-size:15px;line-height:1.4;font-weight:700;color:var(--ink)}
+.eeo{font-size:11.6px;line-height:1.45;color:var(--muted);padding:2px 2px 0}
+.brandbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:auto -36px 0;padding:9px 36px;color:#fff;background:var(--brand-deeper);font-size:12px;font-weight:700}
+.powered{display:flex;align-items:center;gap:12px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.8);white-space:nowrap}
+.powered img{height:34px}
+.continue{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px}
+.continue h1{font-size:26px;line-height:1.08;margin-top:4px}
+.continue .masthead__logo{height:58px}
+.continue .rule{margin:8px 0 0}
+@media print{body{background:#fff}.sheet{margin:0}}
+`;
 
-// a hook headline (big) for the WHY section
-function headlineBlock(text) {
-  if (!text) return null;
-  const lines = estLines(text, 46);
-  const height = lines * 32 + 12;
-  const html = `<p style="margin:0; font-weight:800; font-size:24px; line-height:1.25; letter-spacing:-0.01em; color:var(--text-strong);">${esc(text)}</p>`;
-  return { html, height };
-}
-
-// one value card (name + behavior line), accent bar
-function valueCard(name, line) {
-  if (!name) return null;
-  const lines = estLines(line, 70);
-  const height = 40 + 12 + lines * 21 + 24;
-  const html = `<div style="background:#fff; border:1px solid var(--border-subtle); border-left:4px solid ${ACCENT}; box-shadow:var(--shadow-card); padding:14px 18px;">
-    <div style="font-weight:800; font-size:15px; color:var(--text-strong); margin-bottom:${line ? 4 : 0}px;">${esc(name)}</div>
-    ${line ? `<div style="font-size:12.5px; line-height:1.5; color:var(--text-muted);">${esc(line)}</div>` : ""}
-  </div>`;
-  return { html, height };
-}
-
-// a labeled bullet list block (responsibilities, expectations, youThrive)
-function listBlock(heading, items, accent = ACCENT) {
-  const arr = (items || []).filter(Boolean);
-  if (!arr.length) return null;
-  const lineCount = arr.reduce((n, x) => n + estLines(x, 74), 0);
-  const height = 30 + lineCount * 23 + 16;
-  const lis = arr.map((x) => `<div style="display:flex; gap:9px; margin-bottom:6px; font-size:13px; line-height:1.5; color:var(--text-body);"><span style="flex:0 0 auto; color:${accent};">•</span><span>${esc(x)}</span></div>`).join("");
-  const html = `<div>
-    <div style="font-size:10.5px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:${accent}; margin-bottom:10px;">${esc(heading)}</div>
-    ${lis}
-  </div>`;
-  return { html, height };
-}
-
-// the "you thrive when" panel (soft card)
-function thrivePanel(items) {
-  const arr = (items || []).filter(Boolean);
-  if (!arr.length) return null;
-  const lineCount = arr.reduce((n, x) => n + estLines(x, 64), 0);
-  const height = 30 + lineCount * 24 + 28;
-  const lis = arr.map((x) => `<div style="font-size:12.5px; line-height:1.8; color:var(--text-body);">• ${esc(x)}</div>`).join("");
-  const html = `<div style="background:var(--rac-off-white); border-radius:8px; padding:14px 18px;">
-    <div style="font-size:10px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:${ACCENT}; margin-bottom:8px;">You thrive when…</div>
-    ${lis}
-  </div>`;
-  return { html, height };
-}
-
-// ── PI behavioral-fit panel (role target → attraction copy). Sourced from the
-// role's PI target only — NO candidate, NO verdict. Speaks to the reader in 2nd
-// person ("you're at your best when…") so the right person leans in and the
-// wrong one self-selects out. Skipped entirely when no lines are supplied, so a
-// non-PI ad is unchanged. All copy is OUR plain language (see piTargetLanguage).
-function piFitPanel(lines) {
-  const arr = (lines || []).filter(Boolean);
-  if (!arr.length) return null;
-  const lineCount = arr.reduce((n, x) => n + estLines(x, 60), 0);
-  const height = 34 + lineCount * 26 + 30;
-  const lis = arr.map((x) => `<div style="display:flex; gap:9px; margin-bottom:8px; font-size:13px; line-height:1.55; color:var(--text-body);"><span style="flex:0 0 auto; color:${ACCENT}; font-weight:900;">✓</span><span>${esc(x)}</span></div>`).join("");
-  const html = `<div style="background:#fff; border:1px solid var(--border-subtle); border-left:4px solid ${ACCENT}; box-shadow:var(--shadow-card); padding:16px 20px;">
-    <div style="font-size:10.5px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:${ACCENT}; margin-bottom:10px;">How this role is wired — and who fits it</div>
-    ${lis}
-  </div>`;
-  return { html, height };
-}
-
-// ── PI FOMO lock (Job Ad). When PI is NOT on for this client, show a small navy
-// teaser where the fit panel would be: what PI would add to this ad if enabled.
-// Role-only, no candidate, no verdict — the honest FOMO engine, matching the
-// One Sheet's locked card. Returns null unless explicitly asked (locked===true),
-// so nothing changes for a client who simply has no PI panel for other reasons.
-function piLockedPanel(roleTitle) {
-  const navy = "var(--cd-navy)";
-  const height = 188;
-  const html = `<div style="position:relative; background:${navy}; border-radius:10px; padding:18px 22px; color:#fff; overflow:hidden;">
-    <div style="position:absolute; top:14px; right:18px; font-size:10px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:rgba(255,255,255,0.5);">🔒 With PI</div>
-    <div style="font-size:10.5px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--cd-accent); margin-bottom:8px;">Make this ad a magnet</div>
-    <div style="font-size:15px; font-weight:800; line-height:1.3; margin-bottom:10px; max-width:520px;">Show the right person they're built for this role — before they apply</div>
-    <p style="font-size:12.5px; line-height:1.55; color:rgba(255,255,255,0.82); margin:0; max-width:540px;">With Predictive Index, this ad names how ${esc(roleTitle || "this role")} is actually wired — so the people who fit it lean in, and the people who don't quietly self-select out. Fewer wrong applicants, more right ones.</p>
-  </div>`;
-  return { html, height };
-}
-
-// the navy pay-range callout
-function payCallout(payRange, growthPath) {
-  if (!payRange) return null;
-  const gLines = estLines(growthPath, 72);
-  const height = 40 + 30 + (growthPath ? gLines * 19 + 8 : 0) + 24;
-  const html = `<div style="background:var(--rac-navy); border-top:4px solid ${ACCENT}; padding:18px 24px;">
-    <div style="font-size:10px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--cd-accent); margin-bottom:6px;">Pay Range</div>
-    <div style="font-size:22px; font-weight:900; color:#fff; letter-spacing:-0.01em;">${esc(payRange)}</div>
-    ${growthPath ? `<div style="font-size:12px; line-height:1.5; color:rgba(255,255,255,0.72); margin-top:8px;">${esc(growthPath)}</div>` : ""}
-  </div>`;
-  return { html, height };
-}
-
-// benefits as a clean card
-function benefitsBlock(benefits) {
-  const arr = (benefits || []).filter(Boolean);
-  if (!arr.length) return null;
-  const lineCount = arr.reduce((n, x) => n + estLines(x, 70), 0);
-  const height = 40 + 12 + lineCount * 21 + 24;
-  const lis = arr.map((x) => `<div style="font-size:12.5px; line-height:1.6; color:var(--text-body); margin-bottom:4px;">• ${esc(x)}</div>`).join("");
-  const html = `<div style="background:#fff; border:1px solid var(--border-subtle); border-left:4px solid ${GOOD}; box-shadow:var(--shadow-card); padding:14px 18px;">
-    <div style="font-size:10px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; color:${GOOD}; margin-bottom:10px;">What You'll Get</div>
-    ${lis}
-  </div>`;
-  return { html, height };
-}
-
-// ── build the ordered blocks per section ──
-function sectionBlocks(key, data) {
-  const d = data || {};
-  if (key === "why") return [headlineBlock(d.headline), proseBlock(d.body)].filter(Boolean);
-  if (key === "values") return [
-    proseBlock(d.intro),
-    ...(d.values || []).map((v) => valueCard(v.name, v.line)),
-  ].filter(Boolean);
-  if (key === "candidate") {
-    const piBlock = (d.piFit && d.piFit.length) ? piFitPanel(d.piFit)
-      : (d.piLocked ? piLockedPanel(d.roleTitle || "this role") : null);
-    return [proseBlock(d.summary), thrivePanel(d.youThrive), piBlock].filter(Boolean);
+function logoBlock(ad) {
+  if (ad.company.logo) {
+    return '<img class="masthead__logo" src="' + esc(ad.company.logo) + '" alt="' + esc(ad.company.name) + '">';
   }
-  if (key === "role") return [
-    listBlock("Key Responsibilities", d.responsibilities),
-    listBlock("What Success Looks Like", d.expectations),
-    benefitsBlock(d.benefits),
-    payCallout(d.payRange, d.growthPath),
-  ].filter(Boolean);
-  return [];
+  return '<div class="masthead__wordmark">' + esc(ad.company.name) + "</div>";
 }
 
-const SECTIONS = [
-  { key: "why",       band: "Part 1 · The Why",     title: "Why this matters" },
-  { key: "values",    band: "Part 2 · Culture",     title: "What we believe" },
-  { key: "candidate", band: "Part 3 · Is This You?", title: "The person we're looking for" },
-  { key: "role",      band: "Part 4 · The Role",    title: "What you'll do, what you'll earn" },
-];
-
-// ── paginator (mirrors roadmap-engine) ──
-function paginateSection(section, data, brand, startPage) {
-  const blocks = sectionBlocks(section.key, data);
-  if (!blocks.length) return { html: "", pageCount: 0 };
-  const pages = [];
-  let i = 0, pageIdx = 0;
-  while (i < blocks.length) {
-    const cont = pageIdx > 0;
-    const titleH = cont ? TITLE_CONT_H : TITLE_H;
-    let budget = USABLE - titleH;
-    let body = "";
-    let placed = 0;
-    while (i < blocks.length) {
-      const h = blocks[i].height + (placed > 0 ? BLOCK_GAP : 0);
-      if (placed > 0 && budget - h < 0) break;
-      body += (placed > 0 ? `<div style="height:${BLOCK_GAP}px"></div>` : "") + blocks[i].html;
-      budget -= h;
-      i++; placed++;
-    }
-    const title = titleBlock(section.band, section.title, { cont, h2size: 32 });
-    pages.push(jaLightPage(title + body, brand, startPage + pageIdx));
-    pageIdx++;
+function powered(ad) {
+  if (ad.rac) {
+    return '<span class="powered">Powered by Ready Aim Climb <img src="' + RAC_DARK + '" alt="Ready Aim Climb"></span>';
   }
-  return { html: pages.join("\n"), pageCount: pageIdx };
+  return '<span class="powered">Powered by Trueseat</span>';
 }
 
-// ── CTA close (dark) ──
-function ctaPage(ctx, brand, logoDark) {
-  const ctaLine = (ctx.cta || "Ready to apply? We'd love to meet you.");
-  const apply = ctx.applyUrl
-    ? `<div style="margin-top:32px; align-self:flex-start; background:var(--cd-accent); color:#fff; font-weight:700; font-size:15px; padding:14px 28px; border-radius:6px;">Apply now&nbsp;&nbsp;→</div>
-       <div style="margin-top:14px; font-size:12px; color:rgba(255,255,255,0.6); word-break:break-all;">${esc(ctx.applyUrl)}</div>`
-    : `<div style="margin-top:32px; align-self:flex-start; background:var(--cd-accent); color:#fff; font-weight:700; font-size:15px; padding:14px 28px; border-radius:6px;">Apply now&nbsp;&nbsp;→</div>`;
-  return `<section class="page" style="width:816px; height:1056px; position:relative; overflow:hidden; box-sizing:border-box; background:var(--cover-grad); color:#fff;">
-    <div style="position:absolute; top:-120px; left:-160px; width:500px; height:500px; border-radius:50%; background:radial-gradient(circle, transparent 0%, transparent 40%, rgba(255,255,255,0.04) 40.4%, transparent 41%, transparent 54%, rgba(255,255,255,0.04) 54.4%, transparent 55%, transparent 68%, rgba(255,255,255,0.04) 68.4%, transparent 69%); z-index:0;"></div>
-    <div style="position:absolute; inset:0; padding:64px; z-index:1; display:flex; flex-direction:column; justify-content:center;">
-      <span style="font-size:12px; font-weight:700; letter-spacing:0.14em; text-transform:uppercase; color:var(--cd-accent);">Ready?</span>
-      <h2 style="margin:14px 0 0; font-weight:900; font-size:44px; line-height:1.05; letter-spacing:-0.02em;">${esc(ctaLine)}</h2>
-      ${apply}
-      <div style="position:absolute; left:64px; right:64px; bottom:40px; border-top:1px solid rgba(255,255,255,0.15); padding-top:14px; font-size:11px; color:rgba(255,255,255,0.5);">
-        ${esc(brand.clientName)} · Powered by Trueseat
-      </div>
-    </div>
-  </section>`;
+function bullets(items, extra) {
+  return '<ul class="bullets' + (extra ? " " + extra : "") + '">'
+    + items.map((x) => "<li>" + esc(x) + "</li>").join("") + "</ul>";
 }
 
-function buildJobAdHTML({ jobad, ctx, brand, logoDark }) {
-  const sections = (jobad && jobad.sections) || {};
-  // Merge any cover meta the app passes through ctx with section-derived fields.
-  const role = sections.role || {};
-  const coverCtx = {
-    role: ctx.role || jobad.role || "Open Role",
-    company: ctx.company || brand.clientName,
-    location: ctx.location || "",
-    type: ctx.type || "",
-    payRange: role.payRange || ctx.payRange || "",
-    hook: (sections.why && sections.why.headline) || ctx.hook || "",
-    cta: (sections.cta && sections.cta.cta) || "",
-    applyUrl: ctx.applyUrl || "",
-  };
-
-  let pageNo = 1;
-  const out = [coverPage(coverCtx, brand, logoDark)];
-  pageNo++;
-  for (const s of SECTIONS) {
-    if (sections[s.key]) {
-      const res = paginateSection(s, sections[s.key], brand, pageNo);
-      if (res.pageCount) { out.push(res.html); pageNo += res.pageCount; }
-    }
-  }
-  out.push(ctaPage(coverCtx, brand, logoDark));
-
-  return `<!DOCTYPE html><html><head><meta charset="utf-8">
-<style>
-  html, body { margin:0; background:#E7E4DE; }
-  .doc { display:flex; flex-direction:column; align-items:center; gap:28px; padding:28px 0 60px; }
-  .page { box-shadow:0 14px 40px rgba(20,16,12,0.18); }
-  @page { size:8.5in 11in; margin:0; }
-  @media print {
-    html, body { background:#fff; }
-    .doc { gap:0; padding:0; }
-    .page { box-shadow:none !important; break-after:page; page-break-after:always; }
-    .page:last-child { break-after:auto; page-break-after:auto; }
-  }
-  :root{ ${DS_TOKENS} }
-</style></head><body>
-<div id="cd-doc" class="doc" style="--cd-accent:${brand.accent}; --cd-navy:${brand.navy}; --rac-navy:${brand.navy}; --cd-blue:${brand.blue || "#4F79C2"}; --cover-grad:linear-gradient(180deg,${brand.navy} 0%,${brand.navyDark} 100%); font-family:var(--font-sans);">
-${out.join("\n")}
-</div></body></html>`;
+function fact(label, value) {
+  return "<div><dt>" + esc(label) + "</dt><dd>" + esc(value || "To confirm") + "</dd></div>";
 }
 
-module.exports = { buildJobAdHTML };
+function pageOne(ad) {
+  const dutyClass = ad.duties.length > 4 ? "two" : "";
+  return '<article class="sheet" data-page="1">'
+    + '<header class="masthead">' + logoBlock(ad)
+    + '<div class="masthead__copy"><div class="eyebrow">Now hiring</div>'
+    + "<h1>" + esc(ad.title) + '</h1><i class="rule"></i></div></header>'
+    + '<dl class="facts">'
+    + fact("Company", ad.company.name)
+    + fact("Location", ad.location)
+    + fact("Arrangement", ad.arrangement)
+    + fact("Pay", ad.pay)
+    + "</dl>"
+    + '<div class="stack">'
+    + '<section class="block block--hook" data-section="hook">'
+    + '<span class="kicker">The work, up close</span>'
+    + "<h2>" + esc(ad.hookHeadline) + "</h2>"
+    + "<p>" + esc(ad.hookBody) + "</p></section>"
+    + '<section class="block" data-section="duties">'
+    + "<h2>What you'll actually do</h2>"
+    + bullets(ad.duties, dutyClass) + "</section>"
+    + '<section class="block" data-section="expectations">'
+    + '<span class="kicker">' + esc(ad.vocab.weekly) + "</span>"
+    + "<h2>How you'll know you're winning</h2>"
+    + bullets(ad.expectations) + "</section>"
+    + '<section class="block" data-section="values">'
+    + "<h2>How we operate</h2>"
+    + (ad.valuesIntro ? '<p class="lead">' + esc(ad.valuesIntro) + "</p>" : "")
+    + '<div class="values">' + ad.values.map((v) => '<div class="value"><b>' + esc(v.name) + "</b>"
+      + (v.line ? "<p>" + esc(v.line) + "</p>" : "") + "</div>").join("") + "</div></section>"
+    + "</div>"
+    + '<footer class="brandbar"><span>' + esc(ad.company.name) + " · Job ad · 1 of 2</span>" + powered(ad) + "</footer>"
+    + "</article>";
+}
+
+function pageTwo(ad) {
+  const payBits = [];
+  if (ad.location) payBits.push(ad.location);
+  if (ad.arrangement) payBits.push(ad.arrangement);
+  if (ad.growthPath) payBits.push(ad.growthPath);
+  return '<article class="sheet" data-page="2">'
+    + '<header class="continue"><div><div class="eyebrow">Now hiring · ' + esc(ad.company.name) + "</div>"
+    + "<h1>" + esc(ad.title) + '</h1><i class="rule"></i></div>' + logoBlock(ad) + "</header>"
+    + '<div class="stack">'
+    + '<div class="split">'
+    + '<section class="block block--not" data-section="notFor">'
+    + "<h2>This role is not for you if</h2>"
+    + bullets(ad.notFor) + "</section>"
+    + '<section class="block block--fit" data-section="candidate">'
+    + "<h2>This role is for you if</h2>"
+    + (ad.candidateSummary ? '<p class="lead">' + esc(ad.candidateSummary) + "</p>" : "")
+    + bullets(ad.forYou)
+    + (ad.piFit.length ? '<p class="lead" style="margin-top:8px">' + ad.piFit.map(esc).join(" ") + "</p>" : "")
+    + "</section></div>"
+    + '<section class="pay" data-section="pay">'
+    + "<div><span class=\"kicker\">Compensation</span><h2>Pay and details</h2>"
+    + '<div class="amount">' + esc(ad.pay || "Pay shared with qualified applicants") + "</div>"
+    + (payBits.length ? '<p class="meta">' + esc(payBits.join(" · ")) + "</p>" : "")
+    + "</div><div>"
+    + (ad.benefits.length ? bullets(ad.benefits) : '<p class="meta">Benefits are confirmed with the offer.</p>')
+    + "</div></section>"
+    + '<section class="block apply" data-section="apply">'
+    + "<h2>How to apply</h2>"
+    + "<p>" + esc(ad.cta) + "</p>"
+    + (ad.applyUrl ? '<div class="url">' + esc(ad.applyUrl) + "</div>" : "")
+    + "</section>"
+    + (ad.screeningQuestion
+      ? '<aside class="callout" data-section="screening"><span class="kicker">One question on the application</span><p>'
+        + esc(ad.screeningQuestion) + "</p></aside>"
+      : "")
+    + '<p class="eeo" data-section="eeo">' + esc(ad.eeoLine) + "</p>"
+    + "</div>"
+    + '<footer class="brandbar"><span>' + esc(ad.company.name) + " · Job ad · 2 of 2</span>" + powered(ad) + "</footer>"
+    + "</article>";
+}
+
+function buildJobAdHTML(input) {
+  const ad = readJobAd(input);
+  const css = FONT_CSS + TOKENS + STYLE + themeCss(ad.tokens)
+    + ":root{--brand-gold:" + ad.gold + ";}";
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Now hiring · '
+    + esc(ad.title) + "</title><style>" + css + "</style></head><body>"
+    + pageOne(ad) + pageTwo(ad) + "</body></html>";
+}
+
+module.exports = { buildJobAdHTML, readJobAd, DEFAULT_EEO };
