@@ -6,7 +6,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node test-live-payload.js && node test-hiring-guide.js"
+    "test": "node test-live-payload.js && node test-hiring-guide.js && node test-seat-tools.js"
   },
   "dependencies": {
     "express": "^4.21.2",

@@ -12,6 +12,8 @@
 //    POST /roadmap-pdf   → application/pdf
 //    POST /definition-pdf → application/pdf
 //    POST /site-colors   → { colors: ["#..", ...] }   (brand colors from a URL)
+//    POST /role-card     → application/pdf     (Know Your Role Card)
+//    POST /ownership-chart → application/pdf   (Results Ownership Chart)
 //
 //  Why this exists: headless Chromium on Vercel's serverless runtime is
 //  library-fragile (the libnss3 saga). Here, Chrome is installed the normal
@@ -28,6 +30,8 @@ const { buildOneSheetHTML } = require("./assemble-onesheet.js");
 const { buildPlaybookHTML } = require("./assemble-playbook.js"); // PROOF: one-page Arimo font test — remove with its route after verifying
 const { buildCultureHTML } = require("./assemble-culture.js"); // Culture Codified deck — /culture-proof now; authed route at collapse
 const { buildHiringGuideHTML, buildInterviewKitHTML } = require("./assemble-hiring-guide.js");
+const { buildRoleCardHTML } = require("./assemble-role-card.js");
+const { buildOwnershipChartHTML, readOwnershipChart } = require("./assemble-ownership-chart.js");
 const { extractDominantColors } = require("./sampler.js");
 const { resolveDeckBrand } = require("./brand-read.js");
 
@@ -604,6 +608,69 @@ app.post("/hiring-guide-pdf", (req, res) => renderSeatPdf(req, res, "guide"));
 app.post("/interview-kit-pdf", (req, res) => renderSeatPdf(req, res, "kit"));
 app.post("/seat-hiring-guide-pdf", (req, res) => renderSeatPdf(req, res, "guide"));
 app.post("/hiring-kit-pdf", (req, res) => renderSeatPdf(req, res, "kit"));
+
+function seatToolsReady(body) {
+  const src = body && typeof body === "object" ? body : {};
+  return !!(src.company || src.name || src.seat || src.seats || src.functions || src.chart
+    || src.card || (src.brand && (src.brand.clientName || src.brand.company)));
+}
+
+async function renderSeatToolsPdf(req, res, kind) {
+  if (SHARED_SECRET && req.get("x-render-secret") !== SHARED_SECRET) {
+    return res.status(401).json({ error: "unauthorized" });
+  }
+  try {
+    const body = req.body || {};
+    if (!seatToolsReady(body)) {
+      return res.status(400).json({ error: "company, seat, seats, functions, or chart is required" });
+    }
+    const html = kind === "chart" ? buildOwnershipChartHTML(body) : buildRoleCardHTML(body);
+    const chart = kind === "chart" ? readOwnershipChart(body) : null;
+    const six = chart && chart.view === "six-functions";
+    const viewport = kind === "role"
+      ? { width: 816, height: 1056 }
+      : (six ? { width: 1632, height: 1056 } : { width: 1056, height: 816 });
+    const browser = await getBrowser();
+    const page = await browser.newPage();
+    await page.setViewport(viewport);
+    await page.setContent(html, { waitUntil: "networkidle0" });
+    await page.evaluate(() => document.fonts.ready);
+    const pdf = await page.pdf({
+      width: kind === "role" ? "8.5in" : (six ? "17in" : "11in"),
+      height: kind === "role" ? "11in" : (six ? "11in" : "8.5in"),
+      printBackground: true,
+      preferCSSPageSize: true,
+      margin: { top: 0, right: 0, bottom: 0, left: 0 },
+    });
+    await page.close();
+    const pdfBuffer = Buffer.isBuffer(pdf) ? pdf : Buffer.from(pdf);
+    const slugSrc = kind === "chart"
+      ? ((chart && chart.company && chart.company.name) || "company")
+      : ((body.seat && (body.seat.title || body.seat)) || body.role || "seat");
+    const slug = String(slugSrc).replace(/[^a-z0-9]+/gi, "-").toLowerCase();
+    const fname = slug + (kind === "chart"
+      ? (six ? "-ownership-chart-six-functions.pdf" : "-ownership-chart.pdf")
+      : "-role-card.pdf");
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="${fname}"`);
+    res.setHeader("Content-Length", pdfBuffer.length);
+    res.status(200).end(pdfBuffer);
+  } catch (err) {
+    console.error((kind === "chart" ? "ownership-chart" : "role-card") + " error:", err);
+    res.status(500).json({ error: "PDF generation failed", detail: String(err && err.message || err) });
+  }
+}
+
+// ── /role-card and /ownership-chart ──────────────────────────────────────
+//  Know Your Role Card (2 Letter portrait pages) and Results Ownership Chart
+//  (Letter landscape three-bucket view, or 11x17 six-function view). Same
+//  warm Chrome as the other 2027 decks. The renderer NEVER calls a model.
+app.post("/role-card-pdf", (req, res) => renderSeatToolsPdf(req, res, "role"));
+app.post("/role-card", (req, res) => renderSeatToolsPdf(req, res, "role"));
+app.post("/know-your-role-pdf", (req, res) => renderSeatToolsPdf(req, res, "role"));
+app.post("/ownership-chart-pdf", (req, res) => renderSeatToolsPdf(req, res, "chart"));
+app.post("/ownership-chart", (req, res) => renderSeatToolsPdf(req, res, "chart"));
+app.post("/results-ownership-chart-pdf", (req, res) => renderSeatToolsPdf(req, res, "chart"));
 
 // ── /site-colors ─────────────────────────────────────────────────────────
 //  Load a URL in REAL Chrome (so JS-applied color, image logos, and external
