@@ -18,7 +18,7 @@ function buildDefinitionHTML({ definition, ctx, brand, logoDark }) {
   const pinnacle = vocabularyOf(vocab.vocabulary) === "pinnacle";
   const blocks = [
     purpose(v),
-    ...group(pinnacle ? "The 3 Obsessions" : lex(vocab, "obsession"), some(v.obsessionsFull).filter((o) => o.name || some(o.behaviors).length)
+    ...group(pinnacle ? `The ${some(v.obsessionsFull).filter((o) => o.name || some(o.behaviors).length).length || 3} Obsessions` : lex(vocab, "obsession"), some(v.obsessionsFull).filter((o) => o.name || some(o.behaviors).length)
       .map((o) => `<div class="card"><h3>${esc(o.name || "")}</h3>${some(o.behaviors).length ? list(some(o.behaviors)) : ""}</div>`)),
     ...group(pinnacle ? "Win the Week scorecard" : lex(vocab, "kpi"), some(v.winTheWeekKpis).filter((k) => k.metric || k.definition || k.target)
       .map((k) => `<div class="card"><div class="row"><h3>${esc(k.metric || "")}</h3>${k.target ? `<span class="tag good">${esc(k.target)}</span>` : ""}</div>${k.definition ? `<p>${esc(k.definition)}</p>` : ""}</div>`)),

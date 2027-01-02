@@ -81,7 +81,7 @@ function frontPage(card) {
       { value: "1", label: "honest weekly review" },
     ]).map((m) => "<div><dt>" + esc(m.value) + "</dt><dd>" + esc(m.label) + "</dd></div>").join("") + "</dl>"
     + '<h2 class="section-label">' + esc(card.vocab.obsessions) + "</h2>"
-    + '<div class="obsessions">' + card.obsessions.map((o, i) => '<div class="card card--topped"><b>' + (i + 1)
+    + '<div class="obsessions" data-n="' + card.obsessions.length + '">' + card.obsessions.map((o, i) => '<div class="card card--topped"><b>' + (i + 1)
       + "</b><h3>" + esc(o.title) + "</h3><p>" + esc(o.text) + "</p></div>").join("") + "</div>"
     + '<div class="work grow"><section class="card"><h2 class="label">What you do</h2>' + bullets(card.responsibilities)
     + '</section><section class="card"><h2 class="label">Playbooks you own</h2>' + bullets(card.playbooks)
