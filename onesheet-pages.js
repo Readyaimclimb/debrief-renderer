@@ -5,10 +5,10 @@ const { esc, label } = E;
 
 const some = (v) => (Array.isArray(v) ? v : []).filter(Boolean);
 const text = (v) => (v && typeof v === "object" ? v.text || v.question || "" : v || "");
-const doc = (ctx) => `Interview guide for ${ctx.candidate || "candidate"}`;
+const doc = (ctx) => `Interview guide for ${[ctx.candidate, ctx.interview].filter(Boolean).join(", ") || "candidate"}`;
 
 function coverPage(ctx, brand, logoDark) {
-  return E.cover({ brand, logoDark, kind: "Interview guide", title: ctx.candidate || "Candidate", lead: "What to ask, what to listen for, and room to write it down.", meta: [["Seat", ctx.role], ["Company", brand.clientName]] });
+  return E.cover({ brand, logoDark, kind: "Interview guide", title: ctx.candidate || ctx.interview || "Candidate", lead: "What to ask, what to listen for, and room to write it down.", meta: [["Seat", ctx.role], ...(ctx.interview && ctx.candidate ? [["Interview", ctx.interview]] : []), ...(ctx.interviewer ? [["Interviewer", ctx.interviewer]] : []), ["Company", brand.clientName]] });
 }
 
 function howToPage(ctx, brand) {
