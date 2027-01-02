@@ -6,6 +6,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
+    "fit": "node test-fit.js",
     "test": "node test-live-payload.js && node test-hiring-guide.js && node test-seat-tools.js && node test-jobad.js"
   },
   "dependencies": {

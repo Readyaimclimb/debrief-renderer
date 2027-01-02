@@ -14,11 +14,7 @@ function b64File(file, mime) {
   return "data:" + mime + ";base64," + fs.readFileSync(file).toString("base64");
 }
 
-const FONT_CSS = [400, 700].map((w) => {
-  const file = path.join(ROOT, "fonts", "arimo-latin-" + w + "-normal.woff2");
-  return '@font-face{font-family:Arimo;font-weight:' + w + ";font-style:normal;src:url("
-    + b64File(file, "font/woff2") + ") format('woff2')}";
-}).join("");
+const { FONT_CSS } = require("./lib/pdf.js");
 
 const RAC_DARK = b64File(path.join(ROOT, "images", "rac-logo-on-dark.png"), "image/png");
 
@@ -26,7 +22,7 @@ const STYLE = `
 @page{size:8.5in 11in;margin:0}
 *{box-sizing:border-box;margin:0;padding:0}
 html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-body{font:14px/1.45 "Arimo","Helvetica Neue",Helvetica,Arial,sans-serif;color:var(--body);background:#e9e6e0}
+body{font:14px/1.45 "Barlow","Helvetica Neue",Helvetica,Arial,sans-serif;color:var(--body);background:#e9e6e0}
 h1,h2,h3{color:var(--ink);letter-spacing:-.015em}
 .sheet{position:relative;display:flex;flex-direction:column;width:816px;height:1056px;margin:24px auto;padding:30px 36px 0;background:var(--paper);overflow:hidden;break-after:page;page-break-after:always}
 .sheet:last-child{break-after:auto;page-break-after:auto}
@@ -42,7 +38,7 @@ h1,h2,h3{color:var(--ink);letter-spacing:-.015em}
 .facts>div+div{border-left:1px solid var(--line)}
 .facts dt{display:block;font-size:10px;font-weight:700;letter-spacing:.11em;text-transform:uppercase;color:var(--muted);line-height:1.4}
 .facts dd{margin-top:3px;font-size:14px;font-weight:700;line-height:1.3;color:var(--ink)}
-.stack{display:flex;flex-direction:column;justify-content:space-between;gap:12px;flex:1;min-height:0;padding-bottom:14px}
+.stack{display:flex;flex-direction:column;justify-content:flex-start;gap:16px;flex:1;min-height:0;padding-bottom:14px}
 .block{background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow);padding:14px 16px}
 .block--hook{border-left:4px solid var(--brand-accent);background:#fff}
 .block--hook h2{font-size:22px;line-height:1.22;margin-bottom:8px}
@@ -88,7 +84,7 @@ h1,h2,h3{color:var(--ink);letter-spacing:-.015em}
 
 function logoBlock(ad) {
   if (ad.company.logo) {
-    return '<img class="masthead__logo" src="' + esc(ad.company.logo) + '" alt="' + esc(ad.company.name) + '">';
+    return '<img class="masthead__logo logo" src="' + esc(ad.company.logo) + '" alt="' + esc(ad.company.name) + '">';
   }
   return '<div class="masthead__wordmark">' + esc(ad.company.name) + "</div>";
 }
@@ -101,7 +97,7 @@ function powered(ad) {
 }
 
 function bullets(items, extra) {
-  return '<ul class="bullets' + (extra ? " " + extra : "") + '">'
+  return '<ul data-split class="bullets' + (extra ? " " + extra : "") + '">'
     + items.map((x) => "<li>" + esc(x) + "</li>").join("") + "</ul>";
 }
 

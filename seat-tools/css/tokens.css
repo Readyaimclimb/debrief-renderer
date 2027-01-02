@@ -16,7 +16,7 @@
   /* MEANING (same for every client) */
   --good: #1e7a46; --good-tint: #edf5f0;
 
-  --font: "Arimo", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font: "Barlow", "Helvetica Neue", Helvetica, Arial, sans-serif;
   --shadow: 0 2px 8px rgba(15, 26, 39, .07);
   --icon-radius: 4px;           /* icon tiles only. Every other corner is square */
 }

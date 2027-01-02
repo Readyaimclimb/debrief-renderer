@@ -181,7 +181,7 @@ ok("kit decision sheet has no computed no hire", !includes(kitPi, "Any Concern: 
 ok("legacy definition payload still renders", includes(guideLegacy, "Operations Manager") && includes(guideLegacy, "Acme Field Co"));
 ok("guide uses live brand color token", includes(guidePi, "#C45C26") || /--acc:#C45C26/i.test(guidePi) || /--acc:#c45c26/i.test(guidePi));
 ok("guide derives accT token", /--accT:#[0-9a-f]{6}/i.test(guidePi));
-ok("guide embeds Arimo", includes(guidePi, "font-family:Arimo") && includes(guidePi, "woff2"));
+ok("guide embeds Barlow", includes(guidePi, "font-family:Barlow") && includes(guidePi, "woff2"));
 ok("guide page box is present", includes(guidePi, 'class="page'));
 ok("guide with PI has more pages than without", pageCount(guidePi) > pageCount(guideNoPi));
 ok("kit with PI has more pages than without", pageCount(kitPi) > pageCount(kitNoPi));

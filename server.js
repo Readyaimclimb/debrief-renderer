@@ -33,6 +33,7 @@ const { buildCultureHTML } = require("./assemble-culture.js");
 const { buildHiringGuideHTML, buildInterviewKitHTML } = require("./assemble-hiring-guide.js");
 const { buildRoleCardHTML } = require("./assemble-role-card.js");
 const { buildOwnershipChartHTML, readOwnershipChart } = require("./assemble-ownership-chart.js");
+const { renderPdf } = require("./lib/pdf.js");
 const { extractDominantColors } = require("./sampler.js");
 const { resolveDeckBrand } = require("./brand-read.js");
 const { checkPublicHttpUrl, defaultLookup } = require("./public-url.js");
@@ -89,26 +90,15 @@ app.post("/debrief-pdf", async (req, res) => {
     const safeBrand = {
       clientName: brand.clientName || ctx.company || "Client",
       clientShort: brand.clientShort || undefined,
-      navy: brand.navy || "#171758",
-      navyDark: brand.navyDark || "#0A0A34",
-      accent: brand.accent || "#EA6B47",
+      navy: brand.navy || "#0B1D34",
+      navyDark: brand.navyDark || "#071325",
+      accent: brand.accent || "#2E7D32",
       blue: brand.blue || "#4F79C2",
       date: brand.date || new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }),
     };
     const html = buildDebriefHTML({ report, ctx, brand: safeBrand, logoDark });
-    const browser = await getBrowser();
-    const page = await browser.newPage();
-    await page.setContent(html, { waitUntil: "networkidle0" });
-    const pdf = await page.pdf({ width: "8.5in", height: "11in", printBackground: true });
-    await page.close();
-
-    // page.pdf() returns a Uint8Array in modern Puppeteer. Express's res.send()
-    // only treats a true Node Buffer as binary — a bare Uint8Array falls through
-    // to its object path and gets JSON-serialized ({"0":37,"1":80,...}), which
-    // is a corrupt "PDF" no viewer can open. Wrap it so it streams as real bytes.
-    const pdfBuffer = Buffer.isBuffer(pdf) ? pdf : Buffer.from(pdf);
-
     const fname = `${(ctx.candidate || "candidate").replace(/[^a-z0-9]+/gi, "_")}_Debrief.pdf`;
+    const pdfBuffer = await renderPdf(await getBrowser(), html, { title: `Debrief, ${ctx.candidate || "candidate"}` });
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `attachment; filename="${fname}"`);
     res.setHeader("Content-Length", pdfBuffer.length);
@@ -134,20 +124,15 @@ app.post("/onesheet-pdf", async (req, res) => {
     const logoDark = brand.logoDark || "";
     const safeBrand = {
       clientName: brand.clientName || ctx.company || "Client",
-      navy: brand.navy || "#171758",
-      navyDark: brand.navyDark || "#0A0A34",
-      accent: brand.accent || "#EA6B47",
+      navy: brand.navy || "#0B1D34",
+      navyDark: brand.navyDark || "#071325",
+      accent: brand.accent || "#2E7D32",
       contact: brand.contact || "Powered by Trueseat",
     };
     const html = buildOneSheetHTML({ prep_blocks, ctx, brand: safeBrand, logoDark });
-    const browser = await getBrowser();
-    const page = await browser.newPage();
-    await page.setContent(html, { waitUntil: "networkidle0" });
-    const pdf = await page.pdf({ width: "8.5in", height: "11in", printBackground: true });
-    await page.close();
-    const pdfBuffer = Buffer.isBuffer(pdf) ? pdf : Buffer.from(pdf);
     const who = (ctx.candidate || "candidate").replace(/[^a-z0-9]+/gi, "_");
-    const fname = `${who}_OneSheet.pdf`;
+    const fname = `${who}_Interview_Guide.pdf`;
+    const pdfBuffer = await renderPdf(await getBrowser(), html, { title: `Interview guide, ${ctx.candidate || "candidate"}` });
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `attachment; filename="${fname}"`);
     res.setHeader("Content-Length", pdfBuffer.length);
@@ -190,15 +175,8 @@ app.post("/culture-pdf", async (req, res) => {
     }, { company: client.company });
     const html = buildCultureHTML({ ctx: { company: brand.clientName }, brand, values, culture });
 
-    const browser = await getBrowser();
-    const page = await browser.newPage();
-    await page.setViewport({ width: 816, height: 1056 });
-    await page.setContent(html, { waitUntil: "networkidle0" });
-    await page.evaluate(() => document.fonts.ready);
-    const pdf = await page.pdf({ width: "8.5in", height: "11in", printBackground: true, margin: { top: 0, right: 0, bottom: 0, left: 0 } });
-    await page.close();
-    const pdfBuffer = Buffer.isBuffer(pdf) ? pdf : Buffer.from(pdf);
     const slug = (brand.clientName || "company").replace(/[^a-z0-9]+/gi, "-").toLowerCase();
+    const pdfBuffer = await renderPdf(await getBrowser(), html, { title: `Culture, ${brand.clientName || "company"}`, viewport: { width: 816, height: 1056 } });
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `attachment; filename="${slug}-culture.pdf"`);
     res.setHeader("Content-Length", pdfBuffer.length);
@@ -239,13 +217,8 @@ app.post("/playbook-pdf", async (req, res) => {
     }, { company: client.company });
     const html = buildPlaybookHTML({ ctx: { company: brand.clientName }, brand, values });
 
-    const browser = await getBrowser();
-    const page = await browser.newPage();
-    await page.setContent(html, { waitUntil: "networkidle0" });
-    const pdf = await page.pdf({ width: "8.5in", height: "11in", printBackground: true });
-    await page.close();
-    const pdfBuffer = Buffer.isBuffer(pdf) ? pdf : Buffer.from(pdf);
     const slug = (brand.clientName || "company").replace(/[^a-z0-9]+/gi, "-").toLowerCase();
+    const pdfBuffer = await renderPdf(await getBrowser(), html, { title: `Playbook, ${brand.clientName || "company"}` });
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `attachment; filename="${slug}-hiring-playbook.pdf"`);
     res.setHeader("Content-Length", pdfBuffer.length);
@@ -266,20 +239,15 @@ app.post("/roadmap-pdf", async (req, res) => {
     const logoDark = brand.logoDark || "";
     const safeBrand = {
       clientName: brand.clientName || ctx.company || "Client",
-      navy: brand.navy || "#171758",
-      navyDark: brand.navyDark || "#0A0A34",
-      accent: brand.accent || "#EA6B47",
+      navy: brand.navy || "#0B1D34",
+      navyDark: brand.navyDark || "#071325",
+      accent: brand.accent || "#2E7D32",
       blue: brand.blue || "#4F79C2",
       date: brand.date || new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }),
     };
     const html = buildRoadmapHTML({ roadmap, ctx, brand: safeBrand, logoDark });
-    const browser = await getBrowser();
-    const page = await browser.newPage();
-    await page.setContent(html, { waitUntil: "networkidle0" });
-    const pdf = await page.pdf({ width: "8.5in", height: "11in", printBackground: true });
-    await page.close();
-    const pdfBuffer = Buffer.isBuffer(pdf) ? pdf : Buffer.from(pdf);
-    const fname = `${(ctx.role || "role").replace(/[^a-z0-9]+/gi, "_")}_Roadmap.pdf`;
+    const fname = `${(ctx.role || "role").replace(/[^a-z0-9]+/gi, "_")}_30_60_90.pdf`;
+    const pdfBuffer = await renderPdf(await getBrowser(), html, { title: `30/60/90 plan, ${ctx.role || "role"}` });
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `attachment; filename="${fname}"`);
     res.setHeader("Content-Length", pdfBuffer.length);
@@ -307,21 +275,16 @@ app.post("/definition-pdf", async (req, res) => {
     const logoDark = brand.logoDark || "";
     const safeBrand = {
       clientName: brand.clientName || ctx.company || "Client",
-      navy: brand.navy || "#171758",
-      navyDark: brand.navyDark || "#0A0A34",
-      accent: brand.accent || "#EA6B47",
+      navy: brand.navy || "#0B1D34",
+      navyDark: brand.navyDark || "#071325",
+      accent: brand.accent || "#2E7D32",
       blue: brand.blue || brand.brandColor || "#4F79C2",
       date: brand.date || new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }),
       vocabulary: brand.vocabulary,
     };
     const html = buildDefinitionHTML({ definition, ctx, brand: safeBrand, logoDark });
-    const browser = await getBrowser();
-    const page = await browser.newPage();
-    await page.setContent(html, { waitUntil: "networkidle0" });
-    const pdf = await page.pdf({ width: "8.5in", height: "11in", printBackground: true });
-    await page.close();
-    const pdfBuffer = Buffer.isBuffer(pdf) ? pdf : Buffer.from(pdf);
     const fname = `${(ctx.role || "role").replace(/[^a-z0-9]+/gi, "_")}_Definition.pdf`;
+    const pdfBuffer = await renderPdf(await getBrowser(), html, { title: `Role definition, ${ctx.role || "role"}` });
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `attachment; filename="${fname}"`);
     res.setHeader("Content-Length", pdfBuffer.length);
@@ -348,26 +311,13 @@ async function renderJobAdPdf(req, res) {
       return res.status(400).json({ error: "jobad, ctx, and brand are required" });
     }
     const html = buildJobAdHTML(body);
-    const browser = await getBrowser();
-    const page = await browser.newPage();
-    await page.setViewport({ width: 816, height: 1056 });
-    await page.setContent(html, { waitUntil: "networkidle0" });
-    await page.evaluate(() => document.fonts.ready);
-    const pdf = await page.pdf({
-      width: "8.5in",
-      height: "11in",
-      printBackground: true,
-      preferCSSPageSize: true,
-      margin: { top: 0, right: 0, bottom: 0, left: 0 },
-    });
-    await page.close();
-    const pdfBuffer = Buffer.isBuffer(pdf) ? pdf : Buffer.from(pdf);
     const role = (body.ctx && body.ctx.role)
       || (body.role && (body.role.title || body.role.name || body.role))
       || (body.jobad && body.jobad.role)
       || (body.jobAd && body.jobAd.role)
       || "role";
     const fname = `${String(role).replace(/[^a-z0-9]+/gi, "_")}_JobAd.pdf`;
+    const pdfBuffer = await renderPdf(await getBrowser(), html, { title: fname.replace(/_JobAd\.pdf$/, "").replace(/_/g, " ") + ", job ad", viewport: { width: 816, height: 1056 }, preferCSSPageSize: true });
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `attachment; filename="${fname}"`);
     res.setHeader("Content-Length", pdfBuffer.length);
@@ -400,24 +350,11 @@ async function renderSeatPdf(req, res, kind) {
       return res.status(400).json({ error: "company, seat, role, definition, or ctx is required" });
     }
     const html = kind === "kit" ? buildInterviewKitHTML(body) : buildHiringGuideHTML(body);
-    const browser = await getBrowser();
-    const page = await browser.newPage();
-    await page.setViewport({ width: 816, height: 1056 });
-    await page.setContent(html, { waitUntil: "networkidle0" });
-    await page.evaluate(() => document.fonts.ready);
-    const pdf = await page.pdf({
-      width: "8.5in",
-      height: "11in",
-      printBackground: true,
-      preferCSSPageSize: true,
-      margin: { top: 0, right: 0, bottom: 0, left: 0 },
-    });
-    await page.close();
-    const pdfBuffer = Buffer.isBuffer(pdf) ? pdf : Buffer.from(pdf);
     const seat = (body.seat && (body.seat.title || body.seat)) || (body.role && (body.role.title || body.role.name))
       || (body.ctx && body.ctx.role) || (body.definition && body.definition.role) || "seat";
     const slug = String(seat).replace(/[^a-z0-9]+/gi, "-").toLowerCase();
     const fname = slug + (kind === "kit" ? "-interview-kit.pdf" : "-hiring-guide.pdf");
+    const pdfBuffer = await renderPdf(await getBrowser(), html, { title: (kind === "kit" ? "Interview kit, " : "Hiring guide, ") + slug.replace(/-/g, " "), viewport: { width: 816, height: 1056 }, preferCSSPageSize: true });
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `attachment; filename="${fname}"`);
     res.setHeader("Content-Length", pdfBuffer.length);
@@ -457,20 +394,6 @@ async function renderSeatToolsPdf(req, res, kind) {
     const viewport = kind === "role"
       ? { width: 816, height: 1056 }
       : (six ? { width: 1632, height: 1056 } : { width: 1056, height: 816 });
-    const browser = await getBrowser();
-    const page = await browser.newPage();
-    await page.setViewport(viewport);
-    await page.setContent(html, { waitUntil: "networkidle0" });
-    await page.evaluate(() => document.fonts.ready);
-    const pdf = await page.pdf({
-      width: kind === "role" ? "8.5in" : (six ? "17in" : "11in"),
-      height: kind === "role" ? "11in" : (six ? "11in" : "8.5in"),
-      printBackground: true,
-      preferCSSPageSize: true,
-      margin: { top: 0, right: 0, bottom: 0, left: 0 },
-    });
-    await page.close();
-    const pdfBuffer = Buffer.isBuffer(pdf) ? pdf : Buffer.from(pdf);
     const slugSrc = kind === "chart"
       ? ((chart && chart.company && chart.company.name) || "company")
       : ((body.seat && (body.seat.title || body.seat)) || body.role || "seat");
@@ -478,6 +401,7 @@ async function renderSeatToolsPdf(req, res, kind) {
     const fname = slug + (kind === "chart"
       ? (six ? "-ownership-chart-six-functions.pdf" : "-ownership-chart.pdf")
       : "-role-card.pdf");
+    const pdfBuffer = await renderPdf(await getBrowser(), html, { title: (kind === "chart" ? "Ownership chart, " : "Role card, ") + slug.replace(/-/g, " "), viewport, width: kind === "role" ? "8.5in" : (six ? "17in" : "11in"), height: kind === "role" ? "11in" : (six ? "11in" : "8.5in"), preferCSSPageSize: true });
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `attachment; filename="${fname}"`);
     res.setHeader("Content-Length", pdfBuffer.length);

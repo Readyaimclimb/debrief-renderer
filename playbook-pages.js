@@ -92,7 +92,7 @@ function lightFooter(brand, docTitle, pageNo, pageTotal) {
   const num = pageTotal
     ? `${String(pageNo).padStart(2, "0")} / ${String(pageTotal).padStart(2, "0")}`
     : String(pageNo).padStart(2, "0");
-  return `<div style="position:absolute; left:64px; right:64px; bottom:30px; display:flex; justify-content:space-between; align-items:center; border-top:1px solid var(--border-subtle); padding-top:12px; font-size:10px; font-weight:600; letter-spacing:0.1em; text-transform:uppercase; color:var(--text-faint);">
+  return `<div style="position:absolute; left:64px; right:64px; bottom:30px; display:flex; justify-content:space-between; align-items:center; border-top:1px solid var(--border-subtle); padding-top:12px; font-size:11.5px; font-weight:600; letter-spacing:0.1em; text-transform:uppercase; color:var(--text-faint);">
     <span>${esc(brand.clientName || "")}</span>
     <span>${esc(docTitle || "")}</span>
     <span>${esc(num)}</span>
@@ -104,7 +104,7 @@ function darkFooter(brand, docTitle, pageNo, pageTotal) {
   const num = pageTotal
     ? `${String(pageNo).padStart(2, "0")} / ${String(pageTotal).padStart(2, "0")}`
     : String(pageNo).padStart(2, "0");
-  return `<div style="position:absolute; left:64px; right:64px; bottom:30px; display:flex; justify-content:space-between; align-items:center; border-top:1px solid rgba(255,255,255,0.10); padding-top:12px; font-size:10px; font-weight:600; letter-spacing:0.1em; text-transform:uppercase; color:rgba(255,255,255,0.42);">
+  return `<div style="position:absolute; left:64px; right:64px; bottom:30px; display:flex; justify-content:space-between; align-items:center; border-top:1px solid rgba(255,255,255,0.10); padding-top:12px; font-size:11.5px; font-weight:600; letter-spacing:0.1em; text-transform:uppercase; color:rgba(255,255,255,0.42);">
     <span style="color:rgba(255,255,255,0.72);">${esc(brand.clientName || "")}</span>
     <span>${esc(docTitle || "")}</span>
     <span>${esc(num)}</span>
@@ -174,7 +174,7 @@ function sectionOpenerPage({
   // LEFT mark — real small client logo (dark-page art) if available, else the
   // original drawn mountain-in-circle.
   const mark = so_logos.clientDark
-    ? `<img src="${escAttr(so_logos.clientDark)}" alt="${esc(brand.clientName || "")}" style="height:30px; width:auto; margin-right:14px; vertical-align:middle; display:inline-block;">`
+    ? `<img class="logo" src="${escAttr(so_logos.clientDark)}" alt="${esc(brand.clientName || "")}" style="height:46px; width:auto; margin-right:14px; vertical-align:middle; display:inline-block;">`
     : `<span style="display:inline-flex; align-items:center; justify-content:center; width:26px; height:26px; border-radius:50%; background:${blue}; margin-right:14px; vertical-align:middle;">
       <svg width="14" height="12" viewBox="0 0 14 12" fill="none"><path d="M1 11 L5 3 L7 6 L9 1 L13 11 Z" fill="#FFFFFF"/></svg>
     </span>`;
@@ -187,7 +187,7 @@ function sectionOpenerPage({
   const soPoweredBy = so_logos.trueseat
     ? `<div style="display:flex; flex-direction:column; align-items:flex-end; gap:8px;">
          <div style="display:flex; align-items:center; gap:8px;">
-           <span style="font-size:8px; font-weight:700; letter-spacing:0.16em; text-transform:uppercase; color:rgba(255,255,255,0.4);">Powered by</span>
+           <span style="font-size:11.5px; font-weight:700; letter-spacing:0.16em; text-transform:uppercase; color:rgba(255,255,255,0.4);">Powered by</span>
            <img src="${escAttr(so_logos.trueseat)}" alt="Trueseat" style="height:16px; display:inline-block;">
          </div>
          ${counter}
@@ -326,7 +326,7 @@ function coreValuePage({ brand, docTitle, value, idx, total, pageNo, pageTotal }
   `;
 
   return `<section class="page" style="width:816px; height:1056px; position:relative; overflow:hidden; box-sizing:border-box; background:var(--rac-cream); color:var(--text-strong);">
-    <div style="position:absolute; inset:0; padding:60px 64px;">${inner}</div>
+    <div class="flow-in" style="position:absolute; inset:0; padding:60px 64px;">${inner}</div>
     ${lightFooter(brand, docTitle, pageNo, pageTotal)}
   </section>`;
 }
@@ -342,7 +342,7 @@ function lightContentPage({ brand, docTitle, eyebrow, title, intro, inner, pageN
     ${inner || ""}
   `;
   return `<section class="page" style="width:816px; height:1056px; position:relative; overflow:hidden; box-sizing:border-box; background:var(--rac-cream); color:var(--text-strong);">
-    <div style="position:absolute; inset:0; padding:60px 64px;">${body}</div>
+    <div class="flow-in" style="position:absolute; inset:0; padding:60px 64px;">${body}</div>
     ${lightFooter(brand, docTitle, pageNo, pageTotal)}
   </section>`;
 }
@@ -555,7 +555,7 @@ function numberedStageList({ brand, items, startAt = 1 }) {
     // Renders only when present (blank-field guard for tenants without it).
     const prompt = it.prompt
       ? `<div style="margin-top:12px; border-left:3px solid ${blue}; padding:8px 0 8px 14px; background:rgba(31,111,178,0.03);">
-          <span style="font-size:10.5px; font-weight:700; letter-spacing:0.07em; text-transform:uppercase; color:var(--text-muted);">Manager Prompt</span>
+          <span style="font-size:11.5px; font-weight:700; letter-spacing:0.07em; text-transform:uppercase; color:var(--text-muted);">Manager Prompt</span>
           <div style="font-size:12.5px; line-height:1.55; color:var(--text-body); margin-top:4px; font-style:italic;">${esc(it.prompt)}</div>
         </div>`
       : "";
@@ -637,20 +637,20 @@ function closingCtaPage({ brand, docTitle, eyebrow, headline, body, ctaLabel, ct
   const bcLogos = (brand && brand.logos) || {};
   const tsBlock = bcLogos.trueseat
     ? `<div>
-         <div style="font-size:9px; font-weight:700; letter-spacing:0.14em; text-transform:uppercase; color:rgba(255,255,255,0.4); margin-bottom:9px;">Powered by</div>
+         <div style="font-size:11.5px; font-weight:700; letter-spacing:0.14em; text-transform:uppercase; color:rgba(255,255,255,0.4); margin-bottom:9px;">Powered by</div>
          <img src="${escAttr(bcLogos.trueseat)}" alt="Trueseat" style="height:24px; display:block;">
        </div>`
     : `<div>
-         <div style="font-size:9px; font-weight:700; letter-spacing:0.14em; text-transform:uppercase; color:rgba(255,255,255,0.4); margin-bottom:6px;">Powered by</div>
+         <div style="font-size:11.5px; font-weight:700; letter-spacing:0.14em; text-transform:uppercase; color:rgba(255,255,255,0.4); margin-bottom:6px;">Powered by</div>
          <div style="font-size:13px; font-weight:700; color:rgba(255,255,255,0.85);">Trueseat</div>
        </div>`;
   const lockup = `
     <div style="position:absolute; left:64px; right:64px; bottom:44px; display:flex; justify-content:space-between; align-items:flex-end;">
       <div style="display:flex; align-items:center; gap:40px;">
         ${tsBlock}
-        ${brand.poweredBy ? `<div style="font-size:10px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; color:rgba(255,255,255,0.55);">${esc(brand.poweredBy)}</div>` : ""}
+        ${brand.poweredBy ? `<div style="font-size:11.5px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; color:rgba(255,255,255,0.55);">${esc(brand.poweredBy)}</div>` : ""}
       </div>
-      <div style="text-align:right; font-size:10px; letter-spacing:0.06em; color:rgba(255,255,255,0.4); line-height:1.6;">
+      <div style="text-align:right; font-size:11.5px; letter-spacing:0.06em; color:rgba(255,255,255,0.4); line-height:1.6;">
         &copy; 2026 ${esc(brand.clientName || "")}<br>${esc(docTitle || "")} &middot; Confidential
       </div>
     </div>`;
@@ -711,11 +711,11 @@ function coverPage({ brand, eyebrow, title, subtitle, tagline, url }) {
   // POWERED BY — real Trueseat lockup image if available, else the text version.
   const poweredBy = logos.trueseat
     ? `<div style="position:absolute; top:60px; right:64px; text-align:right;">
-         <div style="font-size:10px; font-weight:700; letter-spacing:0.16em; text-transform:uppercase; color:rgba(255,255,255,0.42); margin-bottom:10px;">Powered by</div>
+         <div style="font-size:11.5px; font-weight:700; letter-spacing:0.16em; text-transform:uppercase; color:rgba(255,255,255,0.42); margin-bottom:10px;">Powered by</div>
          <img src="${escAttr(logos.trueseat)}" alt="Trueseat" style="height:30px; display:inline-block;">
        </div>`
     : `<div style="position:absolute; top:60px; right:64px; text-align:right;">
-         <div style="font-size:10px; font-weight:700; letter-spacing:0.16em; text-transform:uppercase; color:rgba(255,255,255,0.42); margin-bottom:6px;">Powered by</div>
+         <div style="font-size:11.5px; font-weight:700; letter-spacing:0.16em; text-transform:uppercase; color:rgba(255,255,255,0.42); margin-bottom:6px;">Powered by</div>
          <div style="font-size:15px; font-weight:700; color:rgba(255,255,255,0.9);">Trueseat</div>
        </div>`;
 
@@ -723,7 +723,7 @@ function coverPage({ brand, eyebrow, title, subtitle, tagline, url }) {
   // else the drawn mark + typeset wordmark (original behaviour, untouched).
   const wordmark = logos.clientDark
     ? `<div style="position:absolute; top:60px; left:64px;">
-         <img src="${escAttr(logos.clientDark)}" alt="${esc(brand.clientName || "")}" style="width:210px; max-height:230px; object-fit:contain; display:block;">
+         <img class="logo" src="${escAttr(logos.clientDark)}" alt="${esc(brand.clientName || "")}" style="width:210px; max-height:230px; object-fit:contain; display:block;">
        </div>`
     : `<div style="position:absolute; top:60px; left:64px;">
       ${drawnMark}
@@ -898,7 +898,7 @@ function behaviorLadderColumns({ brand, standards }) {
   return `<table style="width:100%; border-collapse:collapse; table-layout:fixed;">
     <tbody><tr>${cols.map(cell).join("")}</tr></tbody>
   </table>
-  <div style="margin-top:14px; font-size:10px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; color:var(--text-faint);">Coach to the column on the left. Exit the column on the right.</div>`;
+  <div style="margin-top:14px; font-size:11.5px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; color:var(--text-faint);">Coach to the column on the left. Exit the column on the right.</div>`;
 }
 
 // ════════════════════════════════════════════════════════════════════════
@@ -931,7 +931,7 @@ function multiHiringCards({ brand, values }) {
     const qs = pairs.map((q, i) => `
       <div style="${i > 0 ? "margin-top:12px; padding-top:12px; border-top:1px solid var(--border-subtle);" : ""}">
         <div style="font-size:13px; font-weight:700; color:var(--text-strong); line-height:1.45; margin:0 0 6px;">\u201c${esc(q.question || "")}\u201d</div>
-        <div style="font-size:12px; line-height:1.55; color:var(--text-body);"><span style="font-weight:700; letter-spacing:0.06em; text-transform:uppercase; color:${blue}; font-size:10px;">Listen For</span>&nbsp;&nbsp;${esc(q.listenFor || "")}</div>
+        <div style="font-size:12px; line-height:1.55; color:var(--text-body);"><span style="font-weight:700; letter-spacing:0.06em; text-transform:uppercase; color:${blue}; font-size:11.5px;">Listen For</span>&nbsp;&nbsp;${esc(q.listenFor || "")}</div>
       </div>`).join("");
     return `<div style="border:1px solid var(--border-default); border-left:4px solid ${blue}; padding:15px 18px; margin:0 0 14px; background:#fff;">
       <div style="font-size:15px; font-weight:700; color:var(--text-strong); margin:0 0 10px;">${esc(v.name || "Core Value")}</div>
@@ -1041,8 +1041,8 @@ function scorecardNoSearchPage(brand, pageNo, pageTotal) {
   `;
 
   return `<section class="page" style="width:816px; height:1056px; position:relative; overflow:hidden; box-sizing:border-box; background:var(--rac-cream); color:var(--text-strong);">
-    <div style="position:absolute; inset:0; padding:60px 64px;">${inner}</div>
-    <div style="position:absolute; left:64px; right:64px; bottom:30px; display:flex; justify-content:space-between; align-items:center; border-top:1px solid var(--border-subtle); padding-top:12px; font-size:10px; font-weight:600; letter-spacing:0.1em; text-transform:uppercase; color:var(--text-faint);">
+    <div class="flow-in" style="position:absolute; inset:0; padding:60px 64px;">${inner}</div>
+    <div style="position:absolute; left:64px; right:64px; bottom:30px; display:flex; justify-content:space-between; align-items:center; border-top:1px solid var(--border-subtle); padding-top:12px; font-size:11.5px; font-weight:600; letter-spacing:0.1em; text-transform:uppercase; color:var(--text-faint);">
       <span>${esc(brand.clientName || "Summit Mechanical")}</span>
       <span>Hiring &amp; Talent Development Playbook</span>
       <span>${footNum}</span>

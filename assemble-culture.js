@@ -18,11 +18,7 @@ function b64File(file, mime) {
   return "data:" + mime + ";base64," + fs.readFileSync(file).toString("base64");
 }
 
-const FONT_CSS = [400, 700].flatMap((w) => ["normal", "italic"].map((s) => {
-  const file = path.join(ROOT, "fonts", "arimo-latin-" + w + "-" + s + ".woff2");
-  return '@font-face{font-family:Arimo;font-weight:' + w + ";font-style:" + s
-    + ";src:url(" + b64File(file, "font/woff2") + ") format('woff2')}";
-})).join("");
+const { FONT_CSS } = require("./lib/pdf.js");
 
 const RAC_DARK = b64File(path.join(ROOT, "images", "rac-logo-on-dark.png"), "image/png");
 const RAC_LIGHT = b64File(path.join(ROOT, "images", "rac-logo-on-light.png"), "image/png");
@@ -240,7 +236,7 @@ function chart(dots) {
 
 function logoTag(src, height) {
   if (!src) return "";
-  return '<img src="' + escAttr(src) + '" style="height:' + height + 'px">';
+  return '<img class="logo" src="' + escAttr(src) + '" style="height:' + height + 'px">';
 }
 
 function buildCultureHTML({ ctx, brand, values, culture }) {
@@ -371,7 +367,7 @@ function buildCultureHTML({ ctx, brand, values, culture }) {
     "cream", ["02", "How we read a value"]);
 
   function phead(a, b2, sub) {
-    const img = logoP ? '<img src="' + escAttr(logoP) + '" style="height:64px">' : "<div></div>";
+    const img = logoP ? '<img class="logo" src="' + escAttr(logoP) + '" style="height:64px">' : "<div></div>";
     return '<div class="po-h">' + img + "<div><h2>" + a + "<br><span>" + b2 + "</span></h2></div></div>"
       + '<p class="po-s">' + esc(sub) + "</p>";
   }
@@ -694,7 +690,7 @@ function buildCultureHTML({ ctx, brand, values, culture }) {
     "cream", ["11", "Manager commitment"]);
 
   const closeLogo = logoP
-    ? '<span class="plate"><img src="' + escAttr(logoP) + '"></span>'
+    ? '<span class="plate"><img class="logo" src="' + escAttr(logoP) + '"></span>'
     : '<span class="plate" style="color:var(--deep);font-weight:700">' + esc(NAME) + "</span>";
   add(ridge(400, 0.13) + rings() + '<div class="dk end"><div class="eb d">' + esc(NAME)
     + '</div><h2 class="big">The standard<br>is set.</h2><i class="rule w"></i><p class="lead">' + esc(closing) + "</p>"

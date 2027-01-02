@@ -1,7 +1,7 @@
 @page{size:8.5in 11in;margin:0}
 *{box-sizing:border-box;margin:0;padding:0}
 html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-body{font-family:"Arimo","Helvetica Neue",Helvetica,Arial,sans-serif;color:#1d2229;font-size:14px;line-height:1.5}
+body{font-family:"Barlow","Helvetica Neue",Helvetica,Arial,sans-serif;color:#1d2229;font-size:14px;line-height:1.5}
 :root{--ink:#14181d;--body:#2b3138;--mut:#59616a;--line:#e0dbd2;--off:#f5f3ef;--cream:#faf8f4;--ex:#1e7a46;--exb:#edf5f0;--me:#96610a;--meb:#fbf4e6;--an:#2b2b2e;--anb:#efeeee;--sh:0 2px 8px rgba(15,26,39,.07)}
 .page{width:816px;height:1056px;position:relative;overflow:hidden;background:var(--cream);break-after:page;color:var(--body)}
 .page:last-child{break-after:auto}
@@ -351,4 +351,10 @@ a{color:inherit;text-decoration:none}
 .wl2 .ink{font-size:13.2px;line-height:22px;display:block;white-space:nowrap}.ks p.ink{font-size:13px;line-height:1.2}
 .bx i.on,.fq i.on{background:#1d3f9e;border-color:#1d3f9e;box-shadow:inset 0 0 0 2px #fff}.sm i.on,.ks .sm i.on{background:#1d3f9e;border-color:#1d3f9e;color:#fff}
 .kc .vq .nt p.ink{font-size:15px;line-height:26px;margin:0;padding-top:2px}
-.pic.rm .dt{background:none;border:0;box-shadow:none;color:#1d3f9e;font:italic 700 21px/18px Arimo,Arial;text-align:center;top:0}
+.pic.rm .dt{background:none;border:0;box-shadow:none;color:#1d3f9e;font:italic 700 21px/18px Barlow,Arial;text-align:center;top:0}
+
+h1,h2{font-family:"Barlow Condensed",Barlow,sans-serif;letter-spacing:0!important}
+.goal{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}.goal .big{display:block;font-size:44px;letter-spacing:0;overflow-wrap:anywhere}.goal small{font-size:14px;line-height:1.4}
+.bd{grid-auto-flow:row}.bd b{font-size:23px;letter-spacing:0;line-height:1.15}.bd div{border-top:1px solid var(--line);margin-top:-1px}.bd span{font-size:13.5px;margin-top:3px}
+.ml,.lab,.eb{letter-spacing:.04em!important;text-transform:none!important;font-size:13px!important}
+footer{letter-spacing:.02em!important;text-transform:none!important;font-size:11px!important}

@@ -1,7 +1,7 @@
 @page{size:8.5in 11in;margin:0}
 *{box-sizing:border-box;margin:0;padding:0}
 html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-body{font-family:"Arimo","Helvetica Neue",Helvetica,Arial,sans-serif;color:#1d2229;font-size:14px;line-height:1.5}
+body{font-family:"Barlow","Helvetica Neue",Helvetica,Arial,sans-serif;color:#1d2229;font-size:14px;line-height:1.5}
 :root{--ink:#14181d;--body:#2b3138;--mut:#59616a;--line:#e0dbd2;--off:#f5f3ef;--cream:#faf8f4;--ex:#1e7a46;--exb:#edf5f0;--me:#96610a;--meb:#fbf4e6;--an:#2b2b2e;--anb:#efeeee;--sh:0 2px 8px rgba(15,26,39,.07)}
 .page{width:816px;height:1056px;position:relative;overflow:hidden;background:var(--cream);break-after:page;color:var(--body)}
 .page:last-child{break-after:auto}
@@ -258,3 +258,8 @@ h1,h2,blockquote{text-wrap:balance}p,li{text-wrap:pretty}
 .tm b{font-size:13.5px;color:var(--ink);line-height:1.2}.tm>div>b{color:var(--accT)}.tm small{display:block;font-size:11.5px;color:var(--mut)}.tm strong{font-size:18px;color:var(--ink)}.tm p{font-size:12.8px;line-height:1.35}
 .ph.sm .lead{margin-top:14px}
 .exs .sh,.exs .sr{grid-template-columns:176px 106px 106px 1fr}
+
+h1,h2{font-family:"Barlow Condensed",Barlow,sans-serif;letter-spacing:0!important}
+.ml,.lab,.eb{letter-spacing:.04em!important;text-transform:none!important;font-size:13px!important}
+footer{letter-spacing:.02em!important;text-transform:none!important;font-size:11px!important}
+.vh{height:auto!important;min-height:200px;padding-bottom:20px!important}
