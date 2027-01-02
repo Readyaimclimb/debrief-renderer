@@ -240,7 +240,7 @@ ok("card prints decisions in three tones", includes(filled, 'data-tone="own"') &
 ok("card prints quarterly writing lines", includes(filled, 'class="questions') && includes(filled, "<i></i>"));
 ok("card prints sign-off", includes(filled, "Team member") && includes(filled, "Date reviewed"));
 ok("card uses 56x4 rule class", includes(filled, 'class="rule"'));
-ok("card embeds Arimo 400 and 700", includes(filled, "font-weight:400") && includes(filled, "font-weight:700") && includes(filled, "woff2"));
+ok("card embeds Barlow 400 and 700", includes(filled, "font-weight:400") && includes(filled, "font-weight:700") && includes(filled, "woff2"));
 ok("card keeps green for great", includes(filled, "#1e7a46") && includes(filled, "What great looks like"));
 ok("pinnacle card uses Win the week", includes(cardPin, "Win the week"));
 ok("pinnacle card uses Three obsessions", includes(cardPin, "Three obsessions"));
@@ -304,7 +304,7 @@ ok("interim status is present", includes(sixThree, 'data-status="interim"'));
 ok("confirm status is present", includes(bigThree, 'data-status="confirm"'));
 ok("six-function prints responsibilities", includes(sixSix, "Own the weekly result") || includes(bigSix, "Own the weekly result"));
 ok("chart uses live brand token", includes(sixThree, "#d97706") || includes(sixThree, "#1b3a4b"));
-ok("chart embeds Arimo", includes(sixThree, "font-family:Arimo") && includes(sixThree, "woff2"));
+ok("chart embeds Barlow", includes(sixThree, "font-family:Barlow") && includes(sixThree, "woff2"));
 
 function chainSlice(html) {
   const start = String(html).indexOf('class="chain chain--stack"');

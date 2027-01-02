@@ -417,17 +417,17 @@ function buildPlaybookHTML({ ctx, brand, values }) {
   push(P.closingCtaPage({
     brand: b, docTitle: DOC,
     eyebrow: "The Standard We Hold",
-    headline: "Ready to Build a World-Class Team?",
+    headline: "Hire to the Standard.",
     body: "This playbook is the standard for how " + b.clientName + " builds its team. Every hire should strengthen our people, our culture, and our future leadership.",
-    ctaLabel: "Open Your Hiring Cockpit", ctaUrl: url,
     pageNo: counter, pageTotal: PT,
   }));
 
   return `<!doctype html><html><head><meta charset="utf-8"><style>
-    ${T.ARIMO_FONT_FACE}
+    ${T.FONT_CSS}
     :root{ ${E.DS_TOKENS} }
     *{ margin:0; padding:0; box-sizing:border-box; }
     body{ font-family:${T.DELIVERABLE_FONT_STACK}; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    .flow-in>p{margin-bottom:24px!important}
     .page{ page-break-after:always; break-after:page; }
     .page:last-child{ page-break-after:auto; break-after:auto; }
     @page{ size:816px 1056px; margin:0; }

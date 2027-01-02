@@ -13,11 +13,7 @@ function b64File(file, mime) {
   return "data:" + mime + ";base64," + fs.readFileSync(file).toString("base64");
 }
 
-const FONT_CSS = [400, 700].flatMap((w) => ["normal", "italic"].map((s) => {
-  const file = path.join(ROOT, "fonts", "arimo-latin-" + w + "-" + s + ".woff2");
-  return '@font-face{font-family:Arimo;font-weight:' + w + ";font-style:" + s
-    + ";src:url(" + b64File(file, "font/woff2") + ") format('woff2')}";
-})).join("") + '@font-face{font-family:Kalam;src:url(' + b64File(path.join(ROOT, "fonts", "kalam-latin-400-normal.woff2"), "font/woff2") + ") format('woff2')}";
+const FONT_CSS = require("./lib/pdf.js").FONT_CSS + '@font-face{font-family:Kalam;src:url(' + b64File(path.join(ROOT, "fonts", "kalam-latin-400-normal.woff2"), "font/woff2") + ") format('woff2')}";
 
 const RAC_DARK = b64File(path.join(ROOT, "images", "rac-logo-on-dark.png"), "image/png");
 
@@ -122,7 +118,7 @@ function themeCss(brand) {
 
 function logoTag(src, height) {
   if (!src) return "";
-  return '<img src="' + escAttr(src) + '" style="height:' + height + 'px">';
+  return '<img class="logo" src="' + escAttr(src) + '" style="height:' + height + 'px">';
 }
 
 function wordmark(name, color) {
@@ -225,7 +221,7 @@ function buildGuidePages(seat) {
     + '<div class="goal"><div><span class="big">' + esc(seat.goal) + "</span><small>" + esc(seat.goalLabel)
     + '</small></div><div><div class="ml">Why this seat exists</div><p>' + esc(seat.purpose) + "</p></div></div>"
     + '<div class="lab">' + esc(seat.boardLabel) + '</div><div class="bd" style="grid-template-columns:repeat('
-    + seat.board.length + ',1fr)">' + seat.board.map((row) => "<div><b>" + esc(row[0]) + "</b><span>" + esc(row[1]) + "</span></div>").join("")
+    + (seat.board.length > 3 ? (seat.board.length === 4 ? 2 : 3) : seat.board.length) + ',1fr)">' + seat.board.map((row) => "<div><b>" + esc(row[0]) + "</b><span>" + esc(row[1]) + "</span></div>").join("")
     + '</div><div class="lab">' + esc(seat.leversLabel) + '</div><div class="g3">'
     + seat.levers.map((row) => '<div class="card top"><h3>' + esc(row[0]) + "</h3><p>" + esc(row[1]) + "</p></div>").join("")
     + '</div><div class="g2 grow"><div class="card"><div class="ml">Never in this seat</div>' + bl(seat.never)

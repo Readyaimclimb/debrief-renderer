@@ -15,11 +15,7 @@ function b64File(file, mime) {
   return "data:" + mime + ";base64," + fs.readFileSync(file).toString("base64");
 }
 
-const FONT_CSS = [400, 700].map((w) => {
-  const file = path.join(ROOT, "fonts", "arimo-latin-" + w + "-normal.woff2");
-  return '@font-face{font-family:Arimo;font-weight:' + w + ";font-style:normal;src:url("
-    + b64File(file, "font/woff2") + ") format('woff2')}";
-}).join("");
+const { FONT_CSS } = require("./lib/pdf.js");
 
 const RAC_DARK = b64File(path.join(ROOT, "images", "rac-logo-on-dark.png"), "image/png");
 
@@ -36,7 +32,7 @@ function svg(name) {
 
 function logoBlock(chart) {
   if (chart.company.logo) {
-    return '<img class="masthead__logo" src="' + esc(chart.company.logo) + '" alt="' + esc(chart.company.name) + '">';
+    return '<img class="masthead__logo logo" src="' + esc(chart.company.logo) + '" alt="' + esc(chart.company.name) + '">';
   }
   return '<div class="masthead__wordmark">' + esc(chart.company.name) + "</div>";
 }

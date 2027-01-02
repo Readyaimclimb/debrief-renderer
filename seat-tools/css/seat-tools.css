@@ -1,7 +1,5 @@
 /* Seat tools: Know Your Role Card and Results Ownership Chart.
    Load tokens.css first. Sizes are px so that screen and print match exactly. */
-@font-face { font-family: Arimo; font-weight: 400; src: url(../assets/fonts/arimo-latin-400-normal.woff2) format("woff2"); }
-@font-face { font-family: Arimo; font-weight: 700; src: url(../assets/fonts/arimo-latin-700-normal.woff2) format("woff2"); }
 
 /* ---------- base ---------- */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -298,3 +296,7 @@ ul { list-style: none; }
 .chart--many .seat header p { font-size: 11.4px; }
 .chart--many .seat .bullets li { font-size: 11.2px; }
 .chart--many .functions { gap: 10px; }
+
+h1,h2{font-family:"Barlow Condensed",Barlow,sans-serif;letter-spacing:0!important}
+.metrics--six{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.metrics--six>div:nth-child(n+4){border-top:1px solid var(--line)}.metrics--six>div:nth-child(3n+1){border-left:0}.metrics>div{min-width:0}.metrics dt{font-size:25px;letter-spacing:0;white-space:normal}.metrics--six dt{font-size:22px}
+.section-label{font-family:Barlow,sans-serif!important;font-size:12.5px!important;letter-spacing:.02em!important;text-transform:none!important}

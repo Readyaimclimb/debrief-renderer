@@ -279,7 +279,7 @@ async function main() {
   }
   ok("culture five uses body class n5", includes(cultureFive, 'class="n5"'));
   ok("culture five has 26 pages", (cultureFive.match(/<section class="page/g) || []).length === 26);
-  ok("culture five embeds Arimo", includes(cultureFive, "font-family:Arimo") && includes(cultureFive, "woff2"));
+  ok("culture five embeds Barlow", includes(cultureFive, "font-family:Barlow") && includes(cultureFive, "woff2"));
   ok("culture five uses page box class", includes(cultureFive, 'class="page raw "') && includes(cultureFive, 'class="page poster "'));
   ok("culture 2027 prints under pressure prompt", includes(culture2027, "Under pressure"));
   ok("culture legacy prints aPlayer as excellence", includes(cultureLegacy, "Renegotiates early and out loud"));
