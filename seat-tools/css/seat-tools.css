@@ -76,7 +76,12 @@ ul { list-style: none; }
 .metrics--six dt { font-size: 29px; }
 .metrics--six dd { font-size: 12.2px; }
 .obsessions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.obsessions[data-n="4"] { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.obsessions[data-n="5"] { grid-template-columns: repeat(6, 1fr); gap: 10px; }
+.obsessions[data-n="5"] .card { grid-column: span 2; }
+.obsessions[data-n="5"] .card:nth-child(n + 4) { grid-column: span 3; }
 .obsessions .card { padding: 13px 16px; }
+.obsessions[data-n="4"] .card, .obsessions[data-n="5"] .card { padding: 9px 14px; }
 .obsessions b { display: block; font-size: 24px; line-height: 1; color: var(--brand-text); }
 .obsessions h3 { margin: 6px 0 4px; font-size: 16px; line-height: 1.25; }
 .obsessions p { font-size: 13.2px; line-height: 1.42; }
